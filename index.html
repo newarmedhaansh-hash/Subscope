@@ -1,7 +1,52 @@
 <!DOCTYPE html>
 <html lang="en">
-<head><meta charset="utf-8" /><title>SUBSCOPE engine tests</title><link rel="stylesheet" href="../css/styles.css" />
-<style>body{padding:30px} li{margin:4px 0;list-style:none} code{color:var(--warn)}</style></head>
-<body><h1>SUBSCOPE engine tests</h1><p id="summary" class="mt">Running…</p><ul id="list" style="padding:0" class="mt"></ul>
-<script type="module" src="./tests.js"></script></body>
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>SUBSCOPE — Subscription Intelligence</title>
+  <meta name="description" content="SUBSCOPE: visibility, intelligence and control over your recurring financial commitments." />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230b1220'/%3E%3Ccircle cx='16' cy='16' r='9' fill='none' stroke='%235eead4' stroke-width='3'/%3E%3Ccircle cx='16' cy='16' r='3' fill='%23a78bfa'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="css/styles.css" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <meta name="theme-color" content="#0b1220" />
+  <link rel="apple-touch-icon" href="icons/icon-180.png" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+</head>
+<body>
+  <div id="app" class="app">
+    <aside class="sidebar" id="sidebar" aria-label="Main navigation">
+      <div class="brand">
+        <svg viewBox="0 0 32 32" width="28" height="28" aria-hidden="true"><circle cx="16" cy="16" r="11" fill="none" stroke="var(--accent)" stroke-width="3"/><circle cx="16" cy="16" r="4" fill="var(--accent-2)"/></svg>
+        <span>SUBSCOPE</span>
+      </div>
+      <nav id="nav"></nav>
+      <div class="sidebar-foot" id="sidebar-foot"></div>
+    </aside>
+    <div class="scrim" id="scrim"></div>
+    <div class="main">
+      <header class="topbar">
+        <button class="icon-btn only-mobile" id="menu-btn" aria-label="Open navigation">☰</button>
+        <div class="search">
+          <input id="global-search" type="search" placeholder="Search subscriptions, providers, pages…" autocomplete="off" aria-label="Global search" />
+          <div class="search-results" id="search-results" hidden></div>
+        </div>
+        <div class="topbar-actions">
+          <button class="icon-btn" id="notif-btn" aria-label="Notifications">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
+            <span class="badge" id="notif-count" hidden></span>
+          </button>
+          <div class="notif-panel" id="notif-panel" hidden></div>
+          <button class="avatar" id="profile-btn" aria-label="Profile menu"></button>
+          <div class="menu" id="profile-menu" hidden></div>
+        </div>
+      </header>
+      <div id="banner"></div>
+      <main id="view" class="view" tabindex="-1"></main>
+    </div>
+  </div>
+  <div id="modal-root"></div>
+  <div id="toast-root" aria-live="polite"></div>
+  <script type="module" src="js/app.js"></script>
+</body>
 </html>

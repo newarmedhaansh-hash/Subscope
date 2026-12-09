@@ -2,6 +2,10 @@
 
 A free, local-first subscription and recurring-expense intelligence app. No build step, no paid services, no accounts. Everything runs in the browser and data is stored only on this device.
 
+## Live app
+
+https://newarmedhaansh-hash.github.io/Subscope/
+
 ## Run it
 
 ```bash
@@ -10,14 +14,14 @@ python3 -m http.server 8791
 
 Then open http://localhost:8791. (ES modules need http://, so opening the file directly won't work.)
 
-Engine tests: http://localhost:8791/tests/index.html (36 tests: billing schedules, leap years, money maths, FX, analytics, detection, savings, CSV import, advisor).
+Engine tests: http://localhost:8791/tests/index.html (48 tests: billing schedules, leap years, money maths, FX, analytics, detection, savings, CSV import, advisor, tax/discounts/refunds, goals, encryption).
 
 ## Sign-in
 
 - **Google (free):** one-time setup. Create an OAuth client ID (type "Web application") in your own Google Cloud project, add `http://localhost:8791` and `http://localhost` as authorised JavaScript origins, then paste the client ID under Sign in → Continue with Google (or Settings → Account). Each Google account gets its own separate data on this device.
 - **Apple:** not available. Sign in with Apple needs a paid Apple Developer Program membership (US$99/yr), an HTTPS domain and a verifying server.
 - **No account:** "Continue without an account" uses a local profile.
-- There is no server, so sign-in decides whose data is shown. Data isn't synced between devices or encrypted, and the Google token itself is never stored.
+- There is no server, so sign-in decides whose data is shown. Data isn't synced between devices (encryption is optional, see below), and the Google token itself is never stored.
 
 ## Security, offline use and install
 
