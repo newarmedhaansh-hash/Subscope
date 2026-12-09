@@ -1,0 +1,51 @@
+# SUBSCOPE — Subscription Intelligence Platform
+
+A free, local-first subscription and recurring-expense intelligence app. No build step, no paid services, no accounts. Everything runs in the browser and data is stored only on this device.
+
+## Run it
+
+```bash
+python3 -m http.server 8791
+```
+
+Then open http://localhost:8791. (ES modules need http://, so opening the file directly won't work.)
+
+Engine tests: http://localhost:8791/tests/index.html (36 tests: billing schedules, leap years, money maths, FX, analytics, detection, savings, CSV import, advisor).
+
+## Sign-in
+
+- **Google (free):** one-time setup. Create an OAuth client ID (type "Web application") in your own Google Cloud project, add `http://localhost:8791` and `http://localhost` as authorised JavaScript origins, then paste the client ID under Sign in → Continue with Google (or Settings → Account). Each Google account gets its own separate data on this device.
+- **Apple:** not available. Sign in with Apple needs a paid Apple Developer Program membership (US$99/yr), an HTTPS domain and a verifying server.
+- **No account:** "Continue without an account" uses a local profile.
+- There is no server, so sign-in decides whose data is shown. Data isn't synced between devices or encrypted, and the Google token itself is never stored.
+
+## Security, offline use and install
+
+- **Passcode lock (Settings → Account):** encrypts everything stored for the account with PBKDF2-SHA-256 (310k rounds) and AES-256-GCM via the browser's Web Crypto API. It auto-locks after inactivity (5 minutes to 1 hour, or never). A forgotten passcode can't be recovered; the only option is to erase the account's data.
+- **Offline & install:** a service worker caches the app, so it opens without internet once it has loaded. In Chrome or Edge use the install icon in the address bar; on iPhone use Share → Add to Home Screen.
+
+## What's included
+
+| Module | Notes |
+|---|---|
+| Overview | KPIs, 12-month trend, category donut, upcoming payments, insights. All figures come from your records. |
+| Subscriptions | Add, edit, pause, cancel, reactivate, archive, delete. Search, filter, sort, pagination, history. |
+| Calendar | Day, week and month views. Payment status (paid/failed/overdue/unconfirmed), trials, deadlines, 7d–12m forecasts. |
+| Analytics | Category/provider/method/frequency breakdowns, annual comparison, period comparison, click-to-inspect charts. |
+| Price Intelligence | Price history with source labels, % and annual impact, plan comparison from prices you enter. |
+| Usage Intelligence | Manual usage, cost per use, review flags. Never labels something unused without data. |
+| Savings Centre | Opportunities, duplicate/overlap detection with confidence, simulator, achieved-savings tracker. |
+| Household | Members, roles, ownership, shared/private visibility, "view as" permission model. |
+| AI Advisor | On-device analyst. Answers from your data, shows the working, flags missing info. No paid AI API. |
+| Reports | 9 report types, date range, category filter, CSV export, print/save as PDF. |
+| Import | CSV statements → validation → recurring-payment detection → confirm matches. Runs in the browser. |
+| Settings | Profile, notifications, plans (free to switch), custom categories, exchange rates, data export/restore/delete, audit log. |
+
+## Design decisions
+
+- **Money** is stored as integer minor units plus an ISO currency code. Different currencies are never summed without a rate. Converted totals are marked "≈".
+- **Exchange rates** come from ECB reference rates via the free, key-less Frankfurter API.
+- **Billing dates** derive from the first billing date, so month-end and Feb 29 anchors never drift.
+- **Provider directory** holds name, website and category only. No fabricated prices, plans or logos; monograms are used instead of logos.
+- **Not available** (needs a server or third party, labelled in the app): cloud accounts and sync, bank connections, email/push notifications, automatic provider price monitoring, household invites.
+- `supabase/schema.sql` is a full relational schema with row-level security, ready for an optional free-tier Supabase backend later.

@@ -1,0 +1,57 @@
+// In-app notifications derived from the user's data and filtered by their
+// notification preferences. Email/push delivery needs a server and is not
+// available in the local edition (shown as such in Settings).
+
+import { getState } from './store.js';
+import { addDays, diffDays } from './core/dates.js';
+import * as A from './core/analysis.js';
+import { formatMoney, formatPct } from './core/money.js';
+
+export function computeNotifications(ctx) {
+  const s = getState();
+  const prefs = s.profile?.notifications;
+  if (!prefs || !prefs.inApp) return [];
+  const out = [];
+  const lead = (prefs.leadDays || []).map(Number);
+  const maxLead = Math.max(0, ...lead);
+  const f = (m, c) => formatMoney(m, c, ctx.locale);
+
+  if (prefs.upcoming && lead.length) {
+    const charges = A.chargesInRange(s, ctx.today, addDays(ctx.today, maxLead), A.billableSubs(s));
+    for (const c of charges) {
+      const d = diffDays(ctx.today, c.date);
+      if (!lead.some((l) => d <= l)) continue;
+      if (c.sub.status === 'trial' && c.sub.trialEndDate === c.date) continue; // covered by trial alert
+      out.push({ key: `pay:${c.subId}:${c.date}`, kind: 'upcoming', date: c.date, title: `${c.sub.name} — ${f(c.amountMinor, c.currency)}`, text: d === 0 ? 'Payment due today' : `Payment due in ${d} day${d === 1 ? '' : 's'}`, href: '#/calendar' });
+    }
+  }
+  if (prefs.trial) {
+    for (const t of A.trialsEnding(s, ctx, Math.max(7, maxLead))) {
+      const d = diffDays(ctx.today, t.trialEndDate);
+      out.push({ key: `trial:${t.id}:${t.trialEndDate}`, kind: 'trial', date: t.trialEndDate, title: `${t.name} trial ends ${d === 0 ? 'today' : `in ${d} day${d === 1 ? '' : 's'}`}`, text: `It converts to ${f(t.amountMinor, t.currency)} unless you cancel.`, href: '#/subscriptions' });
+    }
+  }
+  if (prefs.renewal) {
+    for (const r of A.upcomingRenewals(s, ctx, 30)) out.push({ key: `renew:${r.sub.id}:${r.date}`, kind: 'renewal', date: r.date, title: `Annual renewal: ${r.sub.name}`, text: `Renews on ${r.date} for ${f(r.sub.amountMinor, r.sub.currency)}.`, href: '#/calendar' });
+  }
+  if (prefs.priceIncrease) {
+    for (const p of A.priceChanges(s, ctx)) {
+      if (p.diffMinor <= 0 || diffDays(p.effectiveDate, ctx.today) > 45) continue;
+      out.push({ key: `price:${p.id}`, kind: 'price', date: p.effectiveDate, title: `${p.sub.name} price ${p.upcoming ? 'rising' : 'increased'} ${formatPct(p.pct)}`, text: `${f(p.oldMinor, p.currency)} → ${f(p.newMinor, p.currency)} from ${p.effectiveDate}`, href: '#/prices' });
+    }
+  }
+  if (prefs.failed) {
+    for (const p of s.payments.filter((x) => (x.status === 'failed' || x.status === 'overdue') && diffDays(x.date, ctx.today) <= 30)) {
+      const sub = s.subscriptions.find((x) => x.id === p.subId);
+      if (sub) out.push({ key: `failed:${p.id}`, kind: 'failed', date: p.date, title: `${sub.name} payment ${p.status}`, text: `Recorded for ${p.date}. Check your payment method with the provider.`, href: '#/calendar' });
+    }
+  }
+  if (prefs.unusual) {
+    for (const imp of s.imports) {
+      for (const u of imp.unusual || []) out.push({ key: `unusual:${imp.id}:${u.date}:${u.description}`, kind: 'unusual', date: u.date, title: 'Unusual recurring charge', text: `${u.description} — ${u.reason}`, href: '#/import' });
+    }
+  }
+  const dismissed = new Set(s.notifications.dismissed);
+  const read = new Set(s.notifications.read);
+  return out.filter((n) => !dismissed.has(n.key)).map((n) => ({ ...n, read: read.has(n.key) })).sort((a, b) => (a.date < b.date ? -1 : 1));
+}
