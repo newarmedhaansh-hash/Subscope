@@ -1,6 +1,6 @@
 // App shell: routing, navigation, global search, notifications and profile menu.
 
-import { getState, subscribe, setFx, clearSampleData, markNotifications, switchAccount, isLocked, lock, isEncrypted, autoLockMinutes } from './store.js';
+import { getState, subscribe, setFx, clearSampleData, markNotifications, switchAccount, isLocked, lock, isEncrypted, autoLockMinutes, hasPendingWrites } from './store.js';
 import { getSession, signOut } from './auth.js';
 import { can, requiredPlan, PLANS } from './core/entitlements.js';
 import { fetchRates } from './core/fx.js';
@@ -187,7 +187,8 @@ let fxInFlight = false, fxFailedAt = 0;
 async function refreshRatesIfStale() {
   const s = getState();
   if (!s.profile || fxInFlight || Date.now() - fxFailedAt < 5 * 60 * 1000) return;
-  const age = s.fx ? Date.now() - Date.parse(s.fx.fetchedAt) : Infinity;
+  // Older caches predate the extra currency source, so refresh them once.
+  const age = s.fx && 'extraCodes' in s.fx ? Date.now() - Date.parse(s.fx.fetchedAt) : Infinity;
   if (age < 12 * 3600 * 1000) return;
   fxInFlight = true;
   try { const fx = await fetchRates(); fxInFlight = false; setFx(fx); }
@@ -204,6 +205,10 @@ subscribe(() => {
   render();
 });
 render().then(refreshRatesIfStale);
+
+// Encrypted saves finish asynchronously (usually within milliseconds); ask
+// before closing the tab if one is still in progress.
+window.addEventListener('beforeunload', (e) => { if (hasPendingWrites()) { e.preventDefault(); e.returnValue = ''; } });
 
 // Auto-lock after inactivity when encryption is on.
 let lastActivity = Date.now();

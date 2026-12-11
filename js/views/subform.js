@@ -3,7 +3,7 @@
 import { getState, addSubscription, updateSubscription, addCustomCategory, today } from '../store.js';
 import { CATEGORY_GROUPS, PROVIDERS, PAYMENT_METHOD_TYPES, findProvider } from '../core/catalog.js';
 import { COMMON_CURRENCIES, toMinor, minorToInput } from '../core/money.js';
-import { FREQUENCIES } from '../core/billing.js';
+import { FREQUENCIES, nextTaxHistory } from '../core/billing.js';
 import { modal, esc, toast, $ } from '../ui.js';
 
 function categoryOptions(selected) {
@@ -124,6 +124,7 @@ export function openSubscriptionForm(existing = null, prefill = {}) {
         const tRaw = f.taxPercent.value.trim();
         const tax = tRaw ? Number(tRaw) : 0;
         if (!Number.isFinite(tax) || tax < 0 || tax > 100) { m.querySelector('[data-err="tax"]').textContent = 'Tax must be between 0 and 100%.'; return; }
+        if (existing) data.taxHistory = nextTaxHistory(existing, tax, today());
         data.taxPercent = tax;
         if (/\b\d{13,19}\b/.test(data.paymentMethod.replace(/[\s-]/g, ''))) {
           const el = f.paymentMethod; el.classList.add('invalid');

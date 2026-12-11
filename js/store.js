@@ -41,6 +41,10 @@ export function emptyState() {
 let vault = null;
 let locked = false;
 let writeChain = Promise.resolve();
+let pendingWrites = 0;
+// Bumped whenever the key really changes (passcode on/off/changed, account switch),
+// but NOT on lock — so a save queued just before locking still completes.
+let vaultGen = 0;
 const encKey = () => KEY + ':enc';
 
 let state = load();
@@ -48,7 +52,7 @@ let state = load();
 /** Point the store at the signed-in account's data (call after sign-in/out). */
 export function switchAccount() {
   KEY = dataKeyFor(getSession());
-  vault = null;
+  vault = null; vaultGen++;
   state = load();
   listeners.forEach((fn) => fn(state));
 }
@@ -70,11 +74,12 @@ function encMeta() { try { return JSON.parse(localStorage.getItem(encKey()) || '
 function persist() {
   if (locked) throw new Error('SUBSCOPE is locked. Unlock it to make changes.');
   if (vault) {
-    const snapshot = state, v = vault, autoLockMin = encMeta()?.autoLockMin ?? 15;
+    const snapshot = state, v = vault, gen = vaultGen, key = encKey(), autoLockMin = encMeta()?.autoLockMin ?? 15;
+    pendingWrites++;
     writeChain = writeChain.then(async () => {
       const blob = await Vault.seal(v, snapshot, { autoLockMin });
-      if (vault === v) localStorage.setItem(encKey(), blob);
-    }).catch((e) => console.error('Encrypted save failed', e));
+      if (gen === vaultGen) localStorage.setItem(key, blob);
+    }).catch((e) => console.error('Encrypted save failed', e)).finally(() => { pendingWrites--; });
     return;
   }
   try { localStorage.setItem(KEY, JSON.stringify(state)); }
@@ -87,6 +92,7 @@ export const isEncrypted = () => !!localStorage.getItem(encKey());
 export const isLocked = () => locked;
 export const autoLockMinutes = () => encMeta()?.autoLockMin ?? 15;
 export const flushWrites = () => writeChain;
+export const hasPendingWrites = () => pendingWrites > 0;
 
 export async function unlock(passcode) {
   const { data, vault: v } = await Vault.open(localStorage.getItem(encKey()), passcode);
@@ -108,7 +114,7 @@ export async function enableEncryption(passcode, autoLockMin = 15) {
   const blob = await Vault.seal(v, state, { autoLockMin });
   localStorage.setItem(encKey(), blob);
   localStorage.removeItem(KEY); // remove the readable copy
-  vault = v;
+  vault = v; vaultGen++;
   commit(() => {}, 'security.encryption_enabled');
 }
 
@@ -119,14 +125,14 @@ export async function changePasscode(oldPass, newPass) {
   await writeChain;
   const v = await Vault.createVault(newPass);
   localStorage.setItem(encKey(), await Vault.seal(v, state, { autoLockMin: autoLockMinutes() }));
-  vault = v;
+  vault = v; vaultGen++;
   commit(() => {}, 'security.passcode_changed');
 }
 
 export async function disableEncryption(passcode) {
   await Vault.open(localStorage.getItem(encKey()), passcode);
   await writeChain;
-  vault = null;
+  vault = null; vaultGen++;
   localStorage.setItem(KEY, JSON.stringify(state));
   localStorage.removeItem(encKey());
   commit(() => {}, 'security.encryption_disabled');
@@ -143,7 +149,7 @@ export async function setAutoLock(min) {
 export function eraseLockedData() {
   localStorage.removeItem(encKey());
   localStorage.removeItem(KEY);
-  vault = null; locked = false; state = emptyState();
+  vault = null; vaultGen++; locked = false; state = emptyState();
   listeners.forEach((fn) => fn(state));
 }
 
@@ -361,7 +367,7 @@ export function importData(json) {
 export function deleteAllData() {
   localStorage.removeItem(KEY);
   localStorage.removeItem(encKey());
-  vault = null; locked = false;
+  vault = null; vaultGen++; locked = false;
   state = emptyState();
   listeners.forEach((fn) => fn(state));
 }

@@ -14,7 +14,7 @@ python3 -m http.server 8791
 
 Then open http://localhost:8791. (ES modules need http://, so opening the file directly won't work.)
 
-Engine tests: http://localhost:8791/tests/index.html (48 tests: billing schedules, leap years, money maths, FX, analytics, detection, savings, CSV import, advisor, tax/discounts/refunds, goals, encryption).
+Engine tests: http://localhost:8791/tests/index.html (50 tests: billing schedules, leap years, money maths, FX, analytics, detection, savings, CSV import, advisor, tax/discounts/refunds, goals, encryption).
 
 ## Sign-in
 
@@ -48,7 +48,8 @@ Engine tests: http://localhost:8791/tests/index.html (48 tests: billing schedule
 ## Design decisions
 
 - **Money** is stored as integer minor units plus an ISO currency code. Different currencies are never summed without a rate. Converted totals are marked "≈".
-- **Exchange rates** come from ECB reference rates via the free, key-less Frankfurter API.
+- **Exchange rates** come from ECB reference rates via the free, key-less Frankfurter API. Currencies the ECB doesn't publish (about 125 more, e.g. AED, NGN, KES, PKR) are filled from the free, key-less open-source currency-api, and each rate is labelled with its source.
+- **Tax changes and discounts** apply from the day they're made, so past spending is never rewritten.
 - **Billing dates** derive from the first billing date, so month-end and Feb 29 anchors never drift.
 - **Provider directory** holds name, website and category only. No fabricated prices, plans or logos; monograms are used instead of logos.
 - **Not available** (needs a server or third party, labelled in the app): cloud accounts and sync, bank connections, email/push notifications, automatic provider price monitoring, household invites.

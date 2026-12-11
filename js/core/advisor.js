@@ -49,7 +49,7 @@ export function ask(question, state, ctx) {
   const subs = A.billableSubs(state);
   const R = { paragraphs: [], bullets: [], calc: [], refs: [], missing: [], estimate: false, links: [] };
   const monthlyOf = (s) => convertMinor(monthlyEquivalent(s, effectivePrice(s, ctx.today)), s.currency, ctx.currency, ctx.fx);
-  const noteFx = (t) => { if (t.converted) { R.estimate = true; R.missing.push(`Some amounts were converted to ${ctx.currency} using ECB reference rates (${ctx.fx?.rateDate || 'date unknown'}); converted figures are estimates.`); } if (t.missing?.length) R.missing.push(`Amounts in ${t.missing.join(', ')} are excluded — no exchange rate loaded.`); };
+  const noteFx = (t) => { if (t.converted) { R.estimate = true; R.missing.push(`Some amounts were converted to ${ctx.currency} using ECB reference rates (${ctx.fx?.rateDate || 'date unknown'})${ctx.fx?.extraCodes?.length ? ', plus currency-api rates for currencies the ECB doesn’t publish' : ''}; converted figures are estimates.`); } if (t.missing?.length) R.missing.push(`Amounts in ${t.missing.join(', ')} are excluded — no exchange rate loaded.`); };
 
   if (!state.subscriptions.length) {
     R.paragraphs.push('You haven’t added any subscriptions yet, so I have nothing to analyse. Add subscriptions manually, import a CSV statement, or load the labelled sample data to try me out.');

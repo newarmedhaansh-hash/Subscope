@@ -10,6 +10,7 @@ import * as E from '../js/core/entitlements.js';
 import { ask } from '../js/core/advisor.js';
 import * as AU from '../js/auth.js';
 import * as V from '../js/core/vault.js';
+import * as FXM from '../js/core/fx.js';
 
 const results = [];
 const pending = [];
@@ -188,6 +189,22 @@ test('refunds net off charges (partial and full)', () => {
   const s1 = sub({ id: 'r', amountMinor: 1000, startDate: '2026-10-01' });
   const st = state([s1], { payments: [{ subId: 'r', date: '2026-10-01', status: 'refunded', refundMinor: 400 }, { subId: 'r', date: '2026-11-01', status: 'refunded' }] });
   eq(A.monthlySeries(st, ctx, '2026-10', '2026-11').map((m) => m.minor), [600, 0]);
+});
+
+test('tax changes only apply from the change date', () => {
+  const s0 = sub({ amountMinor: 1000, taxPercent: 10 });
+  const s1 = { ...s0, taxHistory: B.nextTaxHistory(s0, 20, '2026-12-01'), taxPercent: 20 };
+  eq([B.effectivePrice(s1, '2026-11-15'), B.effectivePrice(s1, '2026-12-01')], [1100, 1200]);
+  const s2 = { ...s1, taxHistory: B.nextTaxHistory(s1, 5, '2026-12-01'), taxPercent: 5 }; // second change same day
+  eq([B.effectivePrice(s2, '2026-11-15'), B.effectivePrice(s2, '2026-12-02')], [1100, 1050]);
+  eq(B.nextTaxHistory(s0, 10, '2026-12-01'), []); // unchanged → no history
+});
+test('extra FX source fills gaps only; ECB wins', () => {
+  const fx = FXM.mergeRates({ rates: { USD: 1.1, GBP: 0.85 }, date: '2026-12-10' }, { rates: { USD: 1.2, AED: 4, NGN: 1700 }, date: '2026-12-10' });
+  eq([fx.rates.USD, fx.rates.AED, fx.rates.EUR], [1.1, 4, 1]);
+  eq(fx.extraCodes, ['AED', 'NGN']);
+  eq(FXM.convertMinor(400, 'AED', 'USD', fx), 110); // AED 4.00 → €1 → $1.10
+  eq(FXM.mergeRates(null, { rates: { AED: 4 }, date: 'd' }).source, FXM.FX_EXTRA_SOURCE);
 });
 
 /* Goals */

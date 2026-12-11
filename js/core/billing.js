@@ -117,8 +117,28 @@ export function effectivePrice(sub, date) {
     if (d.type === 'percent' && d.value > 0) p = scale(p, 1 - Math.min(100, d.value) / 100);
     if (d.type === 'amount' && d.amountMinor > 0) p = Math.max(0, p - d.amountMinor);
   }
-  if (sub.taxPercent > 0) p = scale(p, 1 + sub.taxPercent / 100);
+  const tax = taxAt(sub, date);
+  if (tax > 0) p = scale(p, 1 + tax / 100);
   return p;
+}
+
+/**
+ * Tax rate in force on a date. Earlier rates live in taxHistory as
+ * [{percent, until}] (until is exclusive), so a change never rewrites the past.
+ */
+export function taxAt(sub, date) {
+  const hist = [...(sub.taxHistory || [])].sort((a, b) => (a.until < b.until ? -1 : 1));
+  for (const h of hist) if (date < h.until) return h.percent || 0;
+  return sub.taxPercent || 0;
+}
+
+/** Return the taxHistory to save when the tax rate changes on `today`. */
+export function nextTaxHistory(sub, newPercent, today) {
+  const old = sub.taxPercent || 0;
+  const hist = sub.taxHistory || [];
+  if (old === (newPercent || 0)) return hist;
+  if (hist.some((h) => h.until === today)) return hist; // already changed today: keep the pre-today rate
+  return [...hist, { percent: old, until: today }];
 }
 
 export const hasAdjustments = (sub) => !!((sub.discount && (sub.discount.value > 0 || sub.discount.amountMinor > 0)) || sub.taxPercent > 0);
