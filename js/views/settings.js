@@ -1,10 +1,10 @@
-import { getState, saveProfile, setPlan, setFx, exportData, importData, deleteAllData, loadSampleData, clearSampleData, addCustomCategory, removeCustomCategory, defaultNotificationPrefs } from '../store.js';
+import { getState, saveProfile, setPlan, setFx, exportData, importData, exportEncrypted, importEncrypted, isEncryptedBackup, deleteAllData, loadSampleData, clearSampleData, addCustomCategory, removeCustomCategory, defaultNotificationPrefs } from '../store.js';
 import { PLANS, FEATURES, limit } from '../core/entitlements.js';
 import { fetchRates, FX_SOURCE, FX_EXTRA_SOURCE } from '../core/fx.js';
 import { COUNTRIES } from '../core/catalog.js';
 import { COMMON_CURRENCIES, isValidCurrency, minorToInput } from '../core/money.js';
 import { describeInterval } from '../core/billing.js';
-import { esc, ctx, toast, confirmDialog, downloadFile, toCSV, catLabel, pill } from '../ui.js';
+import { esc, ctx, toast, confirmDialog, downloadFile, toCSV, catLabel, pill, modal } from '../ui.js';
 import { getSession, signOut, googleConfigured, forgetAccount } from '../auth.js';
 import { switchAccount, isEncrypted, enableEncryption, changePasscode, disableEncryption, lock, autoLockMinutes, setAutoLock } from '../store.js';
 import { googleSetup } from './signin.js';
@@ -63,7 +63,9 @@ export function render(root) {
       <fieldset><legend>Channels</legend>
         <label class="check"><input type="checkbox" name="inApp" ${n.inApp ? 'checked' : ''}/> In-app notifications</label>
         <label class="check unavailable"><input type="checkbox" disabled/> Email notifications <span class="tag-soon">Unavailable — needs a mail server</span></label>
-        <label class="check unavailable"><input type="checkbox" disabled/> Push notifications <span class="tag-soon">Coming soon</span></label></fieldset>
+        <label class="check ${'Notification' in window ? '' : 'unavailable'}"><input type="checkbox" name="device" ${n.device && 'Notification' in window && Notification.permission === 'granted' ? 'checked' : ''} ${'Notification' in window ? '' : 'disabled'}/> Device notifications ${'Notification' in window ? (Notification.permission === 'denied' ? '<span class="tag-soon">Blocked in your browser settings</span>' : '') : '<span class="tag-soon">Not supported in this browser</span>'}</label>
+        <p class="small faint">Device notifications appear when SUBSCOPE is opened or while it’s open — there’s no server to send them while it’s closed. For reminders that always arrive, use <a href="#/calendar">Calendar → Add to my calendar</a>. On iPhone, add SUBSCOPE to your Home Screen first.</p>
+        <label class="check unavailable"><input type="checkbox" disabled/> Background push notifications <span class="tag-soon">Unavailable — needs a push server</span></label></fieldset>
       <fieldset><legend>Alert types</legend>${[['upcoming', 'Upcoming payments'], ['trial', 'Trial expirations'], ['renewal', 'Annual renewals'], ['priceIncrease', 'Price increases'], ['failed', 'Failed or overdue payments'], ['unusual', 'Unusual recurring charges (from imports)']].map(([k, l]) => `<label class="check"><input type="checkbox" name="${k}" ${n[k] ? 'checked' : ''}/> ${l}</label>`).join('')}</fieldset>
       <fieldset><legend>Remind me before payments</legend>${[[7, 'Seven days before'], [3, 'Three days before'], [1, 'One day before'], [0, 'On the payment date']].map(([d, l]) => `<label class="check"><input type="checkbox" name="lead" value="${d}" ${(n.leadDays || []).map(Number).includes(d) ? 'checked' : ''}/> ${l}</label>`).join('')}</fieldset>
       <div><button class="btn primary">Save preferences</button></div></form>`,
@@ -91,7 +93,8 @@ export function render(root) {
       <div class="card mt"><b>Available now</b><p class="small muted mt-s">CSV statement import with recurring-payment detection works today, entirely in your browser. <a href="#/import">Import transactions →</a></p></div>`,
     data: `<div class="stack" style="max-width:720px">
       <div class="note">Everything is stored only in this browser (localStorage) on this device. Nothing is uploaded. Clearing your browser data will erase it — export regularly. Exchange-rate requests to ${esc(FX_SOURCE)} and the ${esc(FX_EXTRA_SOURCE)} contain no personal data.</div>
-      <div class="card"><b>Export</b><p class="small muted mt-s">Download a full backup (JSON) or your subscriptions as a spreadsheet (CSV).</p><div class="row mt-s"><button class="btn" data-export>Export full backup (JSON)</button><button class="btn" data-exportcsv>Export subscriptions (CSV)</button></div></div>
+      <div class="card" data-offline-card><div class="spread"><b>Offline mode</b><span data-offline>${pill('archived', 'Checking…')}</span></div><p class="small muted mt-s">When ready, SUBSCOPE opens without internet on this device. Exchange rates and Google sign-in still need a connection.</p></div>
+      <div class="card"><b>Export</b><p class="small muted mt-s">Download a full backup (JSON) or your subscriptions as a spreadsheet (CSV). To move SUBSCOPE to another device, use a <b>passcode-protected backup</b>: send the file to yourself (AirDrop, email, cloud drive) and restore it on the other device — nobody can read it without the passcode.</p><div class="row mt-s"><button class="btn primary" data-exportenc>🔒 Passcode-protected backup</button><button class="btn" data-export>Export full backup (JSON)</button><button class="btn" data-exportcsv>Export subscriptions (CSV)</button></div></div>
       <div class="card"><b>Restore</b><p class="small muted mt-s">Replace all current data with a SUBSCOPE backup file. The file is validated before anything is changed.</p><div class="row mt-s"><input type="file" accept="application/json,.json" data-importfile class="input" style="width:auto"/></div></div>
       <div class="card"><b>Sample data</b><p class="small muted mt-s">Clearly labelled demonstration subscriptions. They are marked as sample data everywhere and can be removed in one click.</p><div class="row mt-s">${s.sampleData ? '<button class="btn" data-clearsample>Remove sample data</button>' : `<button class="btn" data-sample ${activeCount + 11 > limit(s.plan, 'subscriptions') ? 'disabled title="Exceeds your plan limit"' : ''}>Load sample data</button>`}</div></div>
       <div class="card" style="border-color:rgba(248,113,113,.4)"><b class="bad">Delete account & all data</b><p class="small muted mt-s">Permanently erases your profile, subscriptions, history and settings from this browser. This cannot be undone.</p><div class="row mt-s"><button class="btn danger" data-wipe>Delete everything</button></div></div></div>`,
@@ -139,11 +142,17 @@ export function render(root) {
     toast('Profile saved'); fresh();
   };
   const nf = root.querySelector('#nf');
-  if (nf) nf.onsubmit = (e) => {
+  if (nf) nf.onsubmit = async (e) => {
     e.preventDefault();
-    const prefs = { ...n, inApp: nf.inApp.checked, leadDays: [...nf.querySelectorAll('[name=lead]:checked')].map((x) => Number(x.value)) };
+    let device = nf.device?.checked || false;
+    if (device && Notification.permission !== 'granted') {
+      device = (await Notification.requestPermission()) === 'granted';
+      if (!device) toast('Notifications weren’t allowed, so device notifications stay off.', 'error');
+    }
+    const prefs = { ...n, device, inApp: nf.inApp.checked, leadDays: [...nf.querySelectorAll('[name=lead]:checked')].map((x) => Number(x.value)) };
     ['upcoming', 'trial', 'renewal', 'priceIncrease', 'failed', 'unusual'].forEach((k) => (prefs[k] = nf[k].checked));
     saveProfile({ notifications: prefs }); toast('Notification preferences saved');
+    if (device) { const { pushDeviceNotifications } = await import('../notifications.js'); pushDeviceNotifications(ctx(), { test: true }); }
   };
   root.querySelectorAll('[data-plan]').forEach((b) => (b.onclick = () => {
     const k = b.dataset.plan;
@@ -160,6 +169,19 @@ export function render(root) {
     try { setFx(await fetchRates()); toast('Exchange rates updated'); } catch (err) { toast('Could not load exchange rates: ' + err.message, 'error'); }
     fresh();
   });
+  const off = root.querySelector('[data-offline]');
+  if (off) (async () => {
+    const reg = 'serviceWorker' in navigator ? await navigator.serviceWorker.getRegistration().catch(() => null) : null;
+    const cached = reg?.active ? (await caches.keys()).some((k) => k.startsWith('subscope-')) : false;
+    off.innerHTML = reg?.active && cached ? pill('active', 'Ready')
+      : !('serviceWorker' in navigator) || !window.isSecureContext ? pill('bad', 'Not supported here') + '<div class="small faint">Needs HTTPS and a browser with service workers.</div>'
+      : window.__offline === 'unavailable' ? pill('bad', 'Blocked by this browser') + '<div class="small faint">Try Safari, Chrome, Edge or Firefox directly.</div>'
+      : pill('info', 'Setting up…');
+  })();
+  root.querySelector('[data-exportenc]')?.addEventListener('click', () => askPasscode('Choose a passcode for this backup', 'Download backup', async (p) => {
+    downloadFile(`subscope-backup-${c.today}.subscope.json`, await exportEncrypted(p), 'application/json');
+    toast('Passcode-protected backup downloaded');
+  }, true));
   root.querySelector('[data-export]')?.addEventListener('click', () => { downloadFile(`subscope-backup-${c.today}.json`, exportData(), 'application/json'); toast('Backup downloaded'); });
   root.querySelector('[data-exportcsv]')?.addEventListener('click', () => {
     const rows = [['Name', 'Category', 'Price', 'Currency', 'Billing', 'First billing date', 'Status', 'Payment method', 'Trial end', 'Ended', 'Notes']]
@@ -171,7 +193,9 @@ export function render(root) {
     if (!file) return;
     if (file.size > 10 * 1024 * 1024) { toast('That file is too large (max 10 MB).', 'error'); return; }
     if (!(await confirmDialog({ title: 'Replace all data?', text: `Restoring “${esc(file.name)}” replaces everything currently in SUBSCOPE. Export a backup first if unsure.`, confirm: 'Restore backup', danger: true }))) { e.target.value = ''; return; }
-    try { importData(await file.text()); toast('Backup restored'); location.hash = '#/overview'; } catch (err) { toast('Restore failed: ' + err.message, 'error'); }
+    const text = await file.text();
+    if (isEncryptedBackup(text)) { e.target.value = ''; askPasscode('Enter the backup’s passcode', 'Unlock & restore', async (p) => { await importEncrypted(text, p); toast('Backup restored'); location.hash = '#/overview'; }); return; }
+    try { importData(text); toast('Backup restored'); location.hash = '#/overview'; } catch (err) { toast('Restore failed: ' + err.message, 'error'); }
   });
   root.querySelector('[data-sample]')?.addEventListener('click', () => { try { loadSampleData(); toast('Sample data loaded'); fresh(); } catch (err) { toast(err.message, 'error'); } });
   root.querySelector('[data-clearsample]')?.addEventListener('click', () => { clearSampleData(); toast('Sample data removed'); fresh(); });
@@ -181,5 +205,26 @@ export function render(root) {
       if (ses.provider === 'google') forgetAccount('google', ses.sub);
       signOut(); switchAccount(); location.hash = '#/signin';
     }
+  });
+}
+
+/** Small passcode prompt; `confirm` asks for it twice (when creating). */
+function askPasscode(title, action, run, confirm = false) {
+  modal({
+    title, size: 'narrow',
+    body: `<form class="stack" id="pp"><input class="input" type="password" name="p1" placeholder="Passcode (min 6 characters)" autocomplete="${confirm ? 'new-password' : 'current-password'}"/>
+      ${confirm ? '<input class="input" type="password" name="p2" placeholder="Repeat passcode" autocomplete="new-password"/><p class="small faint">You’ll need this passcode to restore the backup. It can’t be recovered.</p>' : ''}<p class="small bad" data-msg></p></form>`,
+    foot: `<button class="btn ghost" data-close>Cancel</button><button class="btn primary" data-ok>${action}</button>`,
+    onMount: (m, close) => {
+      const f = m.querySelector('#pp'), msg = m.querySelector('[data-msg]'), ok = m.querySelector('[data-ok]');
+      f.p1.focus();
+      const go = async (e) => {
+        e?.preventDefault();
+        if (confirm && f.p1.value !== f.p2.value) { msg.textContent = 'Passcodes don’t match.'; return; }
+        ok.disabled = true; ok.textContent = 'Working…';
+        try { await run(f.p1.value); close(); } catch (err) { msg.textContent = err.message; ok.disabled = false; ok.textContent = action; }
+      };
+      f.onsubmit = go; ok.onclick = go;
+    },
   });
 }

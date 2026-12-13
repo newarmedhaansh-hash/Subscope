@@ -11,6 +11,7 @@ import { ask } from '../js/core/advisor.js';
 import * as AU from '../js/auth.js';
 import * as V from '../js/core/vault.js';
 import * as FXM from '../js/core/fx.js';
+import * as ICS from '../js/core/ics.js';
 
 const results = [];
 const pending = [];
@@ -205,6 +206,18 @@ test('extra FX source fills gaps only; ECB wins', () => {
   eq(fx.extraCodes, ['AED', 'NGN']);
   eq(FXM.convertMinor(400, 'AED', 'USD', fx), 110); // AED 4.00 → €1 → $1.10
   eq(FXM.mergeRates(null, { rates: { AED: 4 }, date: 'd' }).source, FXM.FX_EXTRA_SOURCE);
+});
+
+test('calendar export: events, reminders, escaping, folding', () => {
+  const st = state([sub({ id: 'n', name: 'Netflix, Inc; HD', amountMinor: 1549, startDate: '2026-11-15' })]);
+  const { text, count } = ICS.buildICS(st, ctx, { months: 3, remindDays: [0, 1, 7], stamp: '2026-12-10T08:00:00.000Z' });
+  eq(count, 3); // Dec 15, Jan 15, Feb 15 within 3 months of 2026-12-10
+  ok(text.startsWith('BEGIN:VCALENDAR\r\n') && text.endsWith('END:VCALENDAR\r\n'), 'envelope');
+  ok(text.includes('DTSTART;VALUE=DATE:20261215') && text.includes('DTEND;VALUE=DATE:20261216'), 'all-day dates');
+  ok(text.includes('UID:pay-n-2026-12-15@subscope'), 'stable UID');
+  ok(text.includes('Netflix\\, Inc\\; HD'), 'escaped text');
+  ok(text.includes('TRIGGER:PT9H') && text.includes('TRIGGER:-P0DT15H') && text.includes('TRIGGER:-P6DT15H'), 'alarm offsets');
+  ok(text.split('\r\n').every((l) => new TextEncoder().encode(l).length <= 75), 'lines folded to 75 octets');
 });
 
 /* Goals */

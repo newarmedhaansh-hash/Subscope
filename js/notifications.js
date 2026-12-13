@@ -55,3 +55,30 @@ export function computeNotifications(ctx) {
   const read = new Set(s.notifications.read);
   return out.filter((n) => !dismissed.has(n.key)).map((n) => ({ ...n, read: read.has(n.key) })).sort((a, b) => (a.date < b.date ? -1 : 1));
 }
+
+/* ---------------- Device notifications ----------------
+ * Uses the browser's Notification API (free). Fires on app open and every
+ * 30 minutes while open; there is no server, so nothing arrives while closed.
+ * Each alert is shown at most once per device (keys remembered locally).
+ */
+const SHOWN_KEY = 'subscope.deviceNotified';
+const URGENT = new Set(['upcoming', 'trial', 'failed', 'renewal', 'price']);
+
+export async function pushDeviceNotifications(ctx, { test = false } = {}) {
+  const s = getState();
+  if (!s.profile?.notifications?.device || !('Notification' in window) || Notification.permission !== 'granted') return 0;
+  let shown;
+  try { shown = new Set(JSON.parse(localStorage.getItem(SHOWN_KEY) || '[]')); } catch { shown = new Set(); }
+  const due = computeNotifications(ctx).filter((n) => URGENT.has(n.kind) && !n.read && !shown.has(n.key) && diffDays(ctx.today, n.date) <= 3);
+  const reg = await navigator.serviceWorker?.getRegistration?.().catch(() => null);
+  const show = (title, body, tag) => {
+    const opts = { body, tag, icon: 'icons/icon-192.png', badge: 'icons/icon-192.png' };
+    if (reg?.showNotification) return reg.showNotification(title, opts);
+    try { new Notification(title, opts); } catch { /* some mobile browsers only allow SW notifications */ }
+  };
+  if (test && !due.length) show('SUBSCOPE notifications are on', 'You’ll be alerted about payments due in the next 3 days when you open SUBSCOPE.', 'subscope-test');
+  for (const n of due.slice(0, 5)) { await show(n.title, n.text, n.key); shown.add(n.key); }
+  if (due.length > 5) await show(`${due.length - 5} more SUBSCOPE alerts`, 'Open SUBSCOPE to see them all.', 'subscope-more');
+  localStorage.setItem(SHOWN_KEY, JSON.stringify([...shown].slice(-500)));
+  return due.length;
+}

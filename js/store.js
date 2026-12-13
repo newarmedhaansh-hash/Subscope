@@ -353,6 +353,22 @@ export function exportData() {
   return JSON.stringify({ exportedAt: new Date().toISOString(), app: 'SUBSCOPE', ...state }, null, 2);
 }
 
+/** Passcode-protected backup for moving data to another device. */
+export async function exportEncrypted(passcode) {
+  const problem = Vault.passcodeProblem(passcode);
+  if (problem) throw new Error(problem);
+  const v = await Vault.createVault(passcode);
+  const blob = JSON.parse(await Vault.seal(v, JSON.parse(exportData())));
+  return JSON.stringify({ app: 'SUBSCOPE', encryptedBackup: true, exportedAt: new Date().toISOString(), ...blob });
+}
+
+export const isEncryptedBackup = (json) => { try { return JSON.parse(json).encryptedBackup === true; } catch { return false; } };
+
+export async function importEncrypted(json, passcode) {
+  const { data } = await Vault.open(json, passcode);
+  importData(JSON.stringify(data));
+}
+
 export function importData(json) {
   const parsed = JSON.parse(json);
   if (parsed.app !== 'SUBSCOPE' || !Array.isArray(parsed.subscriptions)) throw new Error('This file is not a SUBSCOPE export.');

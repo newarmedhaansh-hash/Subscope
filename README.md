@@ -14,7 +14,7 @@ python3 -m http.server 8791
 
 Then open http://localhost:8791. (ES modules need http://, so opening the file directly won't work.)
 
-Engine tests: http://localhost:8791/tests/index.html (50 tests: billing schedules, leap years, money maths, FX, analytics, detection, savings, CSV import, advisor, tax/discounts/refunds, goals, encryption).
+Engine tests: http://localhost:8791/tests/index.html (51 tests: billing schedules, leap years, money maths, FX, analytics, detection, savings, CSV import, advisor, tax/discounts/refunds, goals, encryption, calendar export).
 
 ## Sign-in
 
@@ -27,6 +27,12 @@ Engine tests: http://localhost:8791/tests/index.html (50 tests: billing schedule
 
 - **Passcode lock (Settings → Account):** encrypts everything stored for the account with PBKDF2-SHA-256 (310k rounds) and AES-256-GCM via the browser's Web Crypto API. It auto-locks after inactivity (5 minutes to 1 hour, or never). A forgotten passcode can't be recovered; the only option is to erase the account's data.
 - **Offline & install:** a service worker caches the app, so it opens without internet once it has loaded. In Chrome or Edge use the install icon in the address bar; on iPhone use Share → Add to Home Screen.
+
+## Reminders and moving devices
+
+- **Add to my calendar (Calendar page):** downloads an .ics file with every upcoming payment, trial end and cancellation deadline, with reminders (on the day, 1, 3 or 7 days before). Import it into Apple Calendar, Google Calendar or Outlook for reminders that arrive even when SUBSCOPE is closed.
+- **Device notifications (Settings → Notifications):** browser notifications for payments due within 3 days, shown when SUBSCOPE is opened or while it's open. Background push isn't possible without a push server.
+- **Passcode-protected backup (Settings → Data & privacy):** an encrypted backup file to move your data to another device. Restoring it asks for the passcode.
 
 ## What's included
 

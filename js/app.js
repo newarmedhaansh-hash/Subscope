@@ -206,6 +206,11 @@ subscribe(() => {
 });
 render().then(refreshRatesIfStale);
 
+// Device notifications on open and every 30 minutes while open.
+const deviceNotify = () => { const s = getState(); if (s.profile && !isLocked()) import('./notifications.js').then((m) => m.pushDeviceNotifications(ctx())).catch(() => {}); };
+setTimeout(deviceNotify, 3000);
+setInterval(deviceNotify, 30 * 60 * 1000);
+
 // Encrypted saves finish asynchronously (usually within milliseconds); ask
 // before closing the tab if one is still in progress.
 window.addEventListener('beforeunload', (e) => { if (hasPendingWrites()) { e.preventDefault(); e.returnValue = ''; } });
@@ -223,5 +228,7 @@ setInterval(() => {
 
 // Offline support / install as an app (service workers need localhost or HTTPS).
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || ['localhost', '127.0.0.1'].includes(location.hostname))) {
-  navigator.serviceWorker.register('./sw.js').catch((e) => console.warn('Offline support unavailable:', e.message));
+  navigator.serviceWorker.register('./sw.js', { scope: './', updateViaCache: 'none' })
+    .then(() => { window.__offline = 'ready'; })
+    .catch((e) => { window.__offline = 'unavailable'; console.warn('Offline support unavailable in this browser:', e.message); });
 }

@@ -5,7 +5,8 @@ import { addDays, addMonths, startOfMonth, endOfMonth, startOfWeek, formatMonth,
 import { toMinor, minorToInput } from '../core/money.js';
 import { sumIn } from '../core/fx.js';
 import { hasAdjustments } from '../core/billing.js';
-import { adjustmentLabel } from '../ui.js';
+import { adjustmentLabel, downloadFile } from '../ui.js';
+import { buildICS } from '../core/ics.js';
 import { esc, ctx, money, total, date, logo, pill, modal, toast, catLabel } from '../ui.js';
 
 const ui = { view: 'month', cursor: null, horizon: 30 };
@@ -67,7 +68,7 @@ export function render(root) {
 
   root.innerHTML = `
   <div class="page-head"><div><h1>Payments Calendar</h1><p>Every scheduled charge, trial end and cancellation deadline from your subscriptions.</p></div>
-    <div class="row"><div class="seg">${['day', 'week', 'month'].map((v) => `<button class="${ui.view === v ? 'on' : ''}" data-view="${v}">${v[0].toUpperCase() + v.slice(1)}</button>`).join('')}</div></div></div>
+    <div class="row"><button class="btn" data-ics title="Download a calendar file with reminders">📅 Add to my calendar</button><div class="seg">${['day', 'week', 'month'].map((v) => `<button class="${ui.view === v ? 'on' : ''}" data-view="${v}">${v[0].toUpperCase() + v.slice(1)}</button>`).join('')}</div></div></div>
   <div class="grid g3">
     <div class="card span2">
       <div class="card-head"><div class="row"><button class="btn sm" data-nav="-1" aria-label="Previous">←</button><button class="btn sm" data-nav="0">Today</button><button class="btn sm" data-nav="1" aria-label="Next">→</button><h2 style="margin-left:8px">${esc(title)}</h2></div>
@@ -84,6 +85,7 @@ export function render(root) {
     </div>
   </div>`;
 
+  root.querySelector('[data-ics]').onclick = () => icsDialog();
   root.querySelectorAll('[data-view]').forEach((b) => (b.onclick = () => { ui.view = b.dataset.view; rerender(root); }));
   root.querySelectorAll('[data-h]').forEach((b) => (b.onclick = () => { ui.horizon = +b.dataset.h; rerender(root); }));
   root.querySelectorAll('[data-nav]').forEach((b) => (b.onclick = () => {
@@ -138,4 +140,25 @@ function openDayModal(d) {
   const evs = eventsBetween(s, c, d, d);
   const { el } = modal({ title: date(d, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }), body: evs.length ? dayList(evs, c) + '<p class="faint small mt">Recording a payment here only updates SUBSCOPE.</p>' : '<p class="muted">Nothing scheduled.</p>' });
   bindDayList(el);
+}
+
+function icsDialog() {
+  const c = ctx();
+  modal({
+    title: 'Add payments to your calendar', size: 'narrow',
+    body: `<form class="stack" id="icsf">
+      <p class="muted small">Downloads a calendar file (.ics) with every upcoming payment, trial end and cancellation deadline. Open it with Apple Calendar, Google Calendar or Outlook to get reminders on your phone and computer — free, no account needed.</p>
+      <label class="field">How far ahead<select class="input" name="months"><option value="3">3 months</option><option value="6">6 months</option><option value="12" selected>12 months</option></select></label>
+      <fieldset><legend>Remind me (at 9:00)</legend><div class="row">${[[0, 'On the day'], [1, '1 day before'], [3, '3 days before'], [7, '1 week before']].map(([d, l]) => `<label class="check"><input type="checkbox" name="r" value="${d}" ${d === 1 ? 'checked' : ''}/> ${l}</label>`).join('')}</div></fieldset>
+      <p class="small faint">iPhone: open the downloaded file and tap “Add All”. Google Calendar: Settings → Import & export → Import. The file is a snapshot — download a new one after you change subscriptions (re-importing updates the same events instead of duplicating them in most calendar apps).</p></form>`,
+    foot: '<button class="btn ghost" data-close>Cancel</button><button class="btn primary" data-ok>Download .ics</button>',
+    onMount: (m, close) => m.querySelector('[data-ok]').addEventListener('click', () => {
+      const f = m.querySelector('#icsf');
+      const remindDays = [...f.querySelectorAll('[name="r"]:checked')].map((x) => Number(x.value));
+      const { text, count } = buildICS(getState(), c, { months: Number(f.months.value), remindDays });
+      if (!count) { toast('No upcoming payments in that period.', 'error'); return; }
+      downloadFile(`subscope-payments-${c.today}.ics`, text, 'text/calendar');
+      close(); toast(`Calendar file with ${count} event${count === 1 ? '' : 's'} downloaded`);
+    }),
+  });
 }

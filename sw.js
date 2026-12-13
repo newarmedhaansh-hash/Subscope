@@ -2,7 +2,7 @@
 // Same-origin files are fetched from the network first (so updates show up
 // immediately) and fall back to the cache when offline. Other origins
 // (exchange rates, Google sign-in) are never cached.
-const CACHE = 'subscope-v5';
+const CACHE = 'subscope-v6';
 const SHELL = [
   "./",
   "./css/styles.css",
@@ -19,6 +19,7 @@ const SHELL = [
   "./js/core/dates.js",
   "./js/core/entitlements.js",
   "./js/core/fx.js",
+  "./js/core/ics.js",
   "./js/core/imports.js",
   "./js/core/intelligence.js",
   "./js/core/money.js",
@@ -47,7 +48,10 @@ const SHELL = [
 ];
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
+  // Cache files one by one so a single failed download can't block offline mode.
+  e.waitUntil(caches.open(CACHE)
+    .then((c) => Promise.allSettled(SHELL.map((u) => c.add(new Request(u, { cache: 'reload' })))))
+    .then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', (e) => {
@@ -65,4 +69,13 @@ self.addEventListener('fetch', (e) => {
       })
       .catch(() => caches.match(e.request, { ignoreSearch: true }).then((hit) => hit || caches.match('./index.html')))
   );
+});
+
+// Clicking a notification opens (or focuses) SUBSCOPE.
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close();
+  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
+    const open = list.find((c) => c.url.startsWith(self.registration.scope));
+    return open ? open.focus() : self.clients.openWindow(self.registration.scope + '#/overview');
+  }));
 });
