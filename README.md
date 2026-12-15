@@ -14,7 +14,7 @@ python3 -m http.server 8791
 
 Then open http://localhost:8791. (ES modules need http://, so opening the file directly won't work.)
 
-Engine tests: http://localhost:8791/tests/index.html (51 tests: billing schedules, leap years, money maths, FX, analytics, detection, savings, CSV import, advisor, tax/discounts/refunds, goals, encryption, calendar export).
+Engine tests: http://localhost:8791/tests/index.html (57 tests: billing schedules, leap years, money maths, FX, analytics, detection, savings, CSV import, advisor, tax/discounts/refunds, goals, encryption, calendar export, PDF reports, encrypted receipts, translations, provider directory).
 
 ## Sign-in
 
@@ -27,6 +27,12 @@ Engine tests: http://localhost:8791/tests/index.html (51 tests: billing schedule
 
 - **Passcode lock (Settings → Account):** encrypts everything stored for the account with PBKDF2-SHA-256 (310k rounds) and AES-256-GCM via the browser's Web Crypto API. It auto-locks after inactivity (5 minutes to 1 hour, or never). A forgotten passcode can't be recovered; the only option is to erase the account's data.
 - **Offline & install:** a service worker caches the app, so it opens without internet once it has loaded. In Chrome or Edge use the install icon in the address bar; on iPhone use Share → Add to Home Screen.
+
+## Receipts, PDF reports and languages
+
+- **Receipts (open a subscription → Receipts):** attach a photo or PDF of a bill. Photos are shrunk to save space, stored only on this device (IndexedDB) and encrypted when the passcode lock is on. Backup files don't include receipt files.
+- **PDF reports (Reports → Download PDF):** a real PDF file with the total, a chart and the full table, made in the browser. PDFs use the standard Western character set, so symbols like ₹ are written as "Rs" and non-Latin text as "?".
+- **Languages (Settings → Profile → Language):** English, Spanish, French, German, Portuguese and Hindi. Menus, buttons, headings and labels are translated; longer explanations stay in English.
 
 ## Reminders and moving devices
 
@@ -47,7 +53,7 @@ Engine tests: http://localhost:8791/tests/index.html (51 tests: billing schedule
 | Savings Centre | Opportunities, duplicate/overlap detection with confidence, simulator, achieved-savings tracker. |
 | Household | Members, roles, ownership, shared/private visibility, "view as" permission model. |
 | AI Advisor | On-device analyst. Answers from your data, shows the working, flags missing info. No paid AI API. |
-| Reports | 9 report types, date range, category filter, CSV export, print/save as PDF. |
+| Reports | 9 report types, date range, category filter, CSV export, PDF download, print. |
 | Import | CSV statements → validation → recurring-payment detection → confirm matches. Runs in the browser. |
 | Settings | Profile, notifications, plans (free to switch), custom categories, exchange rates, data export/restore/delete, audit log. |
 
@@ -57,6 +63,6 @@ Engine tests: http://localhost:8791/tests/index.html (51 tests: billing schedule
 - **Exchange rates** come from ECB reference rates via the free, key-less Frankfurter API. Currencies the ECB doesn't publish (about 125 more, e.g. AED, NGN, KES, PKR) are filled from the free, key-less open-source currency-api, and each rate is labelled with its source.
 - **Tax changes and discounts** apply from the day they're made, so past spending is never rewritten.
 - **Billing dates** derive from the first billing date, so month-end and Feb 29 anchors never drift.
-- **Provider directory** holds name, website and category only. No fabricated prices, plans or logos; monograms are used instead of logos.
+- **Provider directory** (250+ services) holds name, website and category only. No fabricated prices, plans or logos; monograms are used instead of logos.
 - **Not available** (needs a server or third party, labelled in the app): cloud accounts and sync, bank connections, email/push notifications, automatic provider price monitoring, household invites.
 - `supabase/schema.sql` is a full relational schema with row-level security, ready for an optional free-tier Supabase backend later.

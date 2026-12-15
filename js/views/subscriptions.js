@@ -1,4 +1,5 @@
-import { getState, setStatus, deleteSubscription, addCancellation, today } from '../store.js';
+import { getState, setStatus, deleteSubscription, addCancellation, today, addReceipt, loadReceipt, removeReceipt } from '../store.js';
+import { ACCEPT, formatSize } from '../core/receipts.js';
 import * as A from '../core/analysis.js';
 import { nextPaymentDate, priceAt, describeInterval, monthlyEquivalent, annualEquivalent, effectivePrice, hasAdjustments } from '../core/billing.js';
 import { allCategories, findProvider } from '../core/catalog.js';
@@ -120,13 +121,15 @@ export function openDetail(id, openSubscriptionForm) {
         <div><h3 class="mb">Price history</h3>${(sub.priceHistory || []).length ? `<table><tbody>${[...sub.priceHistory].reverse().map((h) => `<tr><td>${date(h.effectiveDate)}</td><td class="r">${money(h.oldMinor, sub.currency)} → ${money(h.newMinor, sub.currency)}</td><td class="r ${h.newMinor > h.oldMinor ? 'bad' : 'good'}">${formatPct(((h.newMinor - h.oldMinor) / h.oldMinor) * 100)}</td><td>${pill('archived', h.source === 'announced' ? 'Announced' : h.source === 'public' ? 'Public pricing' : 'User-reported')}</td></tr>`).join('')}</tbody></table>` : '<p class="muted small">No price changes recorded.</p>'}
           <h3 class="mb mt">Activity</h3>${history.length ? `<div class="stack small">${history.map((h) => `<div class="spread"><span>${esc(h.action.replace('subscription.', ''))}</span><span class="faint">${new Date(h.at).toLocaleString(c.locale)}</span></div>`).join('')}</div>` : '<p class="muted small">No activity yet.</p>'}</div>
         <div><h3 class="mb">Payments (last 12 months)</h3>${past.length ? `<div class="table-wrap" style="max-height:260px;overflow:auto"><table><tbody>${past.map((p) => `<tr><td>${date(p.date)}</td><td class="r">${money(p.amountMinor, p.currency)}</td><td>${pill(A.paymentStatus(p, c.today))}</td></tr>`).join('')}</tbody></table></div><p class="faint small mt-s">Mark payments as paid/failed from the Calendar.</p>` : '<p class="muted small">No charges in the last 12 months.</p>'}</div>
-      </div>`,
+      </div>
+      ${receiptsSection(s, sub, c)}`,
     foot: `<button class="btn danger" data-act="delete" style="margin-right:auto">Delete</button>
       ${sub.status === 'active' || sub.status === 'trial' ? '<button class="btn" data-act="paused">Pause</button><button class="btn" data-act="cancelled">Mark cancelled</button>' : ''}
       ${sub.status === 'paused' || sub.status === 'cancelled' || sub.status === 'archived' ? '<button class="btn" data-act="active">Reactivate</button>' : ''}
       ${sub.status !== 'archived' ? '<button class="btn" data-act="archived">Archive</button>' : ''}
       <button class="btn primary" data-act="edit">Edit</button>`,
     onMount: (m, close) => {
+      wireReceipts(m, sub, () => { close(); openDetail(id, openSubscriptionForm); });
       m.querySelector('.modal-foot').addEventListener('click', async (e) => {
         const act = e.target.closest('[data-act]')?.dataset.act;
         if (!act) return;
@@ -149,6 +152,53 @@ export function openDetail(id, openSubscriptionForm) {
 }
 
 /** Record a cancellation, optionally logging the saving. Never contacts the provider. */
+function receiptsSection(s, sub, c) {
+  const list = (s.receipts || []).filter((x) => x.subId === sub.id).sort((a, b) => (a.date < b.date ? 1 : -1));
+  return `<div class="mt" data-receipts>
+    <div class="spread mb"><h3>Receipts</h3>
+      <label class="btn sm">📎 Add receipt photo or PDF<input type="file" accept="${ACCEPT}" data-receipt-file hidden /></label></div>
+    <div class="row small mb" data-receipt-opts><label class="row muted">Receipt date <input class="input" style="width:auto" type="date" name="rdate" value="${c.today}" max="${c.today}"/></label>
+      <input class="input" style="width:auto;flex:1;min-width:160px" name="rnote" maxlength="200" placeholder="Note (optional), e.g. invoice number"/></div>
+    ${list.length ? `<div class="table-wrap"><table><tbody>${list.map((r) => `<tr><td>${date(r.date)}</td><td>${r.type === 'application/pdf' ? '📄' : '🖼️'} ${esc(r.name)}${r.note ? `<div class="faint small">${esc(r.note)}</div>` : ''}</td><td class="r faint small">${formatSize(r.size)}</td>
+      <td class="r"><button class="btn sm" data-rview="${r.id}">View</button> <button class="btn sm ghost" data-rdel="${r.id}" aria-label="Delete receipt ${esc(r.name)}">Delete</button></td></tr>`).join('')}</tbody></table></div>` : '<p class="muted small">No receipts saved for this subscription.</p>'}
+    <p class="faint small mt-s">Receipts are stored only on this device and are encrypted when the passcode lock is on. Backup files don't include receipt files, so keep the originals if you move devices.</p>
+  </div>`;
+}
+
+function wireReceipts(m, sub, reopen) {
+  const box = m.querySelector('[data-receipts]');
+  if (!box) return;
+  box.querySelector('[data-receipt-file]').onchange = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const dateVal = box.querySelector('[name=rdate]').value;
+    const note = box.querySelector('[name=rnote]').value.trim();
+    try { await addReceipt(sub.id, file, dateVal, note); toast('Receipt saved'); reopen(); }
+    catch (err) { toast(err.message || 'Could not save the receipt.', 'error'); }
+    e.target.value = '';
+  };
+  box.addEventListener('click', async (e) => {
+    const v = e.target.closest('[data-rview]')?.dataset.rview;
+    const d = e.target.closest('[data-rdel]')?.dataset.rdel;
+    if (v) {
+      const meta = (getState().receipts || []).find((x) => x.id === v);
+      try {
+        const blob = await loadReceipt(v);
+        if (!blob) { toast('This receipt file is not on this device (it may have come from a backup).', 'error'); return; }
+        const url = URL.createObjectURL(blob);
+        if (blob.type === 'application/pdf') { window.open(url, '_blank', 'noopener'); setTimeout(() => URL.revokeObjectURL(url), 60000); return; }
+        const { el } = modal({ title: meta?.name || 'Receipt', size: 'wide', body: `<img src="${url}" alt="Receipt for ${esc(sub.name)}" style="max-width:100%;border-radius:8px;display:block;margin:0 auto"/>`,
+          foot: `<a class="btn" href="${url}" download="${esc(meta?.name || 'receipt.jpg')}">Download</a><button class="btn primary" data-close>Close</button>` });
+        new MutationObserver((_, obs) => { if (!el.isConnected) { URL.revokeObjectURL(url); obs.disconnect(); } }).observe(document.getElementById('modal-root'), { childList: true });
+      } catch (err) { toast(err.message || 'Could not open the receipt.', 'error'); }
+    }
+    if (d) {
+      if (!(await confirmDialog({ title: 'Delete this receipt?', text: 'The file is removed from this device. This cannot be undone.', confirm: 'Delete', danger: true }))) return;
+      try { await removeReceipt(d); toast('Receipt deleted'); reopen(); } catch (err) { toast(err.message, 'error'); }
+    }
+  });
+}
+
 export function cancelFlow(sub) {
   const c = ctx();
   const monthly = monthlyEquivalent(sub, effectivePrice(sub, c.today));

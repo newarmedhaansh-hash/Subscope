@@ -12,6 +12,10 @@ import * as AU from '../js/auth.js';
 import * as V from '../js/core/vault.js';
 import * as FXM from '../js/core/fx.js';
 import * as ICS from '../js/core/ics.js';
+import * as PDF from '../js/core/pdf.js';
+import * as RC from '../js/core/receipts.js';
+import * as L from '../js/i18n.js';
+import { PROVIDERS, allCategories } from '../js/core/catalog.js';
 
 const results = [];
 const pending = [];
@@ -246,6 +250,54 @@ test('vault round-trip, wrong passcode rejected, ciphertext hides data', async (
 });
 test('fresh IV per save', async () => { const v = await V.createVault('abcdef12', 1000); ok(JSON.parse(await V.seal(v, {})).iv !== JSON.parse(await V.seal(v, {})).iv); });
 test('weak passcodes rejected', () => { ok(V.passcodeProblem('123')); ok(V.passcodeProblem('123456')); ok(V.passcodeProblem('111111')); eq(V.passcodeProblem('tr0ub4dor'), null); });
+
+/* PDF reports */
+test('PDF has valid header, xref offsets and page count', () => {
+  const rows = Array.from({ length: 120 }, (_, i) => [`2026-01-${String((i % 28) + 1).padStart(2, '0')}`, `Service ${i}`, '€12.99']);
+  const bytes = PDF.buildReportPDF({ title: 'Test (report)', meta: ['Period: x'], header: ['Date', 'Subscription', 'Amount'], rows, total: { label: 'Total', value: '≈ ₹1,234.00' }, chart: [{ label: 'Jan', value: 5 }, { label: 'Feb', value: 9 }], notes: ['Note'] });
+  const txt = Array.from(bytes, (b) => String.fromCharCode(b)).join('');
+  ok(txt.startsWith('%PDF-1.4') && txt.trimEnd().endsWith('%%EOF'));
+  const xref = Number(/startxref\n(\d+)/.exec(txt)[1]);
+  ok(txt.slice(xref, xref + 4) === 'xref', 'startxref wrong');
+  const offs = [...txt.slice(xref).matchAll(/(\d{10}) 00000 n/g)].map((m) => Number(m[1]));
+  offs.forEach((o, i) => ok(txt.slice(o).startsWith(`${i + 1} 0 obj`), `object ${i + 1} offset wrong`));
+  const pages = Number(/\/Count (\d+)/.exec(txt)[1]);
+  ok(pages >= 2, 'long table should paginate');
+  ok(txt.includes('(Test \\(report\\)) Tj'), 'parens escaped');
+  ok(txt.includes('~ Rs 1,234.00'), 'symbols mapped');
+});
+test('WinAnsi mapping keeps Latin text and swaps unsupported symbols', () => {
+  eq(PDF.toWinAnsi('Café €5 — ₩900 → ok'), 'Café \x805 \x97 KRW 900 -> ok');
+  eq(PDF.toWinAnsi('日本'), '??');
+});
+
+/* Receipts, languages, providers */
+test('receipt size formatting', () => { eq([RC.formatSize(500), RC.formatSize(2048), RC.formatSize(3 * 1024 * 1024)], ['500 B', '2 KB', '3.0 MB']); });
+test('receipt files are encrypted at rest and survive passcode change', async () => {
+  const k = 'subscope.test.' + Math.random().toString(36).slice(2);
+  const v1 = await V.createVault('first-pass-1', 1000), v2 = await V.createVault('second-pass-2', 1000);
+  const data = new TextEncoder().encode('RECEIPT-SECRET').buffer;
+  await RC.saveFile(k, v1, 'r1', 'image/jpeg', data);
+  let blocked = false; try { await RC.loadFile(k, null, 'r1'); } catch { blocked = true; }
+  ok(blocked, 'encrypted receipt readable without key');
+  eq(await (await RC.loadFile(k, v1, 'r1')).text(), 'RECEIPT-SECRET');
+  eq(await RC.rekeyAll(k, v1, v2), { done: 1, failed: 0 });
+  eq(await (await RC.loadFile(k, v2, 'r1')).text(), 'RECEIPT-SECRET');
+  await RC.rekeyAll(k, v2, null);
+  eq(await (await RC.loadFile(k, null, 'r1')).text(), 'RECEIPT-SECRET');
+  await RC.deleteAllFor(k);
+  eq(await RC.loadFile(k, null, 'r1'), null);
+});
+test('interface translations: every row complete, unknown text unchanged', () => {
+  eq(L.t('Overview', 'es'), 'Resumen'); eq(L.t('Settings', 'hi'), 'सेटिंग्स'); eq(L.t('Netflix', 'de'), 'Netflix'); eq(L.t('Overview', 'en'), 'Overview');
+  for (const lang of ['es', 'fr', 'de', 'pt', 'hi']) for (const k of ['Subscriptions', 'Download PDF', 'Receipts', 'Language']) ok(L.t(k, lang) && L.t(k, lang) !== 'undefined', `${lang}:${k}`);
+});
+test('provider directory: unique ids, https sites, known categories', () => {
+  const cats = new Set(allCategories().map((c) => c.id));
+  eq(new Set(PROVIDERS.map((p) => p.id)).size, PROVIDERS.length);
+  ok(PROVIDERS.length >= 250);
+  PROVIDERS.forEach((p) => { ok(p.website.startsWith('https://'), p.id); ok(cats.has(p.category), p.id + ' category'); });
+});
 
 /* Render */
 await Promise.all(pending);

@@ -8,6 +8,7 @@ import { FREQUENCIES, UNITS } from './core/billing.js';
 import { limit } from './core/entitlements.js';
 import { getSession, dataKeyFor } from './auth.js';
 import * as Vault from './core/vault.js';
+import * as Receipts from './core/receipts.js';
 
 let KEY = dataKeyFor(getSession());
 const listeners = new Set();
@@ -30,6 +31,7 @@ export function emptyState() {
     conversations: [],
     savedSimulations: [],
     goals: [],
+    receipts: [],
     fx: null,
     audit: [],
     sampleData: false,
@@ -112,6 +114,7 @@ export async function enableEncryption(passcode, autoLockMin = 15) {
   if (problem) throw new Error(problem);
   const v = await Vault.createVault(passcode);
   const blob = await Vault.seal(v, state, { autoLockMin });
+  await Receipts.rekeyAll(KEY, null, v);
   localStorage.setItem(encKey(), blob);
   localStorage.removeItem(KEY); // remove the readable copy
   vault = v; vaultGen++;
@@ -124,6 +127,7 @@ export async function changePasscode(oldPass, newPass) {
   await Vault.open(localStorage.getItem(encKey()), oldPass); // verifies the old passcode
   await writeChain;
   const v = await Vault.createVault(newPass);
+  await Receipts.rekeyAll(KEY, vault, v);
   localStorage.setItem(encKey(), await Vault.seal(v, state, { autoLockMin: autoLockMinutes() }));
   vault = v; vaultGen++;
   commit(() => {}, 'security.passcode_changed');
@@ -132,6 +136,7 @@ export async function changePasscode(oldPass, newPass) {
 export async function disableEncryption(passcode) {
   await Vault.open(localStorage.getItem(encKey()), passcode);
   await writeChain;
+  await Receipts.rekeyAll(KEY, vault, null);
   vault = null; vaultGen++;
   localStorage.setItem(KEY, JSON.stringify(state));
   localStorage.removeItem(encKey());
@@ -147,6 +152,7 @@ export async function setAutoLock(min) {
 
 /** Erase an encrypted account whose passcode was forgotten. */
 export function eraseLockedData() {
+  Receipts.deleteAllFor(KEY);
   localStorage.removeItem(encKey());
   localStorage.removeItem(KEY);
   vault = null; vaultGen++; locked = false; state = emptyState();
@@ -267,10 +273,13 @@ export function setStatus(id, status, date = today()) {
 
 export function deleteSubscription(id) {
   const cur = state.subscriptions.find((s) => s.id === id);
+  const files = (state.receipts || []).filter((x) => x.subId === id).map((x) => x.id);
   commit((s) => {
     s.subscriptions = s.subscriptions.filter((x) => x.id !== id);
     s.payments = s.payments.filter((p) => p.subId !== id);
+    s.receipts = (s.receipts || []).filter((x) => x.subId !== id);
   }, 'subscription.deleted', cur?.name);
+  for (const f of files) Receipts.deleteFile(KEY, f).catch(() => {});
 }
 
 export function recordPayment(subId, date, status, amountMinor) {
@@ -300,6 +309,27 @@ export function dismissFinding(id, undo = false) {
 }
 
 /* ------------ Savings goals ------------ */
+
+/* ------------ Receipts (files live in IndexedDB; only metadata is in state) ------------ */
+
+export async function addReceipt(subId, file, date, note = '') {
+  if (locked) throw new Error('SUBSCOPE is locked.');
+  if (!isValidISO(date)) throw new Error('Choose a valid receipt date.');
+  const { type, bytes } = await Receipts.prepareFile(file);
+  const id = uid();
+  await Receipts.saveFile(KEY, vault, id, type, bytes);
+  let name = (file.name || 'receipt').slice(0, 120);
+  if (type === 'image/jpeg' && !/\.jpe?g$/i.test(name)) name = name.replace(/\.[a-z0-9]{1,5}$/i, '') + '.jpg';
+  commit((s) => { s.receipts = [...(s.receipts || []), { id, subId, date, name, note: String(note).slice(0, 200), type, size: bytes.byteLength, addedAt: new Date().toISOString() }]; }, 'receipt.added', name);
+  return id;
+}
+
+export const loadReceipt = (id) => Receipts.loadFile(KEY, vault, id);
+
+export async function removeReceipt(id) {
+  await Receipts.deleteFile(KEY, id);
+  commit((s) => { s.receipts = (s.receipts || []).filter((x) => x.id !== id); }, 'receipt.removed', id);
+}
 
 export function addGoal(g) {
   if (!g.name || !g.name.trim()) throw new Error('Give the goal a name.');
@@ -381,6 +411,7 @@ export function importData(json) {
 }
 
 export function deleteAllData() {
+  Receipts.deleteAllFor(KEY);
   localStorage.removeItem(KEY);
   localStorage.removeItem(encKey());
   vault = null; vaultGen++; locked = false;

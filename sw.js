@@ -2,7 +2,7 @@
 // Same-origin files are fetched from the network first (so updates show up
 // immediately) and fall back to the cache when offline. Other origins
 // (exchange rates, Google sign-in) are never cached.
-const CACHE = 'subscope-v6';
+const CACHE = 'subscope-v7';
 const SHELL = [
   "./",
   "./css/styles.css",
@@ -23,7 +23,10 @@ const SHELL = [
   "./js/core/imports.js",
   "./js/core/intelligence.js",
   "./js/core/money.js",
+  "./js/core/pdf.js",
+  "./js/core/receipts.js",
   "./js/core/vault.js",
+  "./js/i18n.js",
   "./js/notifications.js",
   "./js/store.js",
   "./js/ui.js",

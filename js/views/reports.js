@@ -8,6 +8,9 @@ import { sumIn, convertMinor, FX_SOURCE } from '../core/fx.js';
 import { allCategories } from '../core/catalog.js';
 import { esc, ctx, money, total, toast, downloadFile, toCSV, catLabel, barChart, onChart } from '../ui.js';
 import { inspectCharges } from './overview.js';
+import { buildReportPDF } from '../core/pdf.js';
+
+const plain = (h) => { const d = document.createElement('div'); d.innerHTML = String(h ?? ''); return d.textContent.replace(/\s+/g, ' ').trim(); };
 
 const TYPES = {
   monthly: { label: 'Monthly subscription expenditure', basic: true },
@@ -91,7 +94,7 @@ export function render(root) {
 
   root.innerHTML = `
   <div class="page-head no-print"><div><h1>Reports</h1><p>Generated from your stored records for the period and currency shown.</p></div>
-    <div class="row"><button class="btn" data-csv>Export CSV</button><button class="btn primary" data-print>Print / Save as PDF</button></div></div>
+    <div class="row"><button class="btn" data-csv>Export CSV</button><button class="btn" data-print>Print</button><button class="btn primary" data-pdf>Download PDF</button></div></div>
   <div class="card mb no-print"><form class="row" data-form>
     <select class="input" style="width:auto" name="type" aria-label="Report type">${Object.entries(TYPES).map(([k, t]) => `<option value="${k}" ${ui.type === k ? 'selected' : ''} ${!t.basic && !adv ? 'disabled' : ''}>${t.label}${!t.basic && !adv ? ' (Pro)' : ''}</option>`).join('')}</select>
     <label class="row small muted">From <input class="input" style="width:auto" type="date" name="from" value="${ui.from}"/></label>
@@ -119,6 +122,25 @@ export function render(root) {
   };
   root.querySelector('[data-reset]').onclick = () => { Object.assign(ui, defaults(c)); fresh(); };
   root.querySelector('[data-print]').onclick = () => window.print();
+  root.querySelector('[data-pdf]').onclick = () => {
+    try {
+      const notes = ['Past charges are reconstructed from billing schedules and recorded price history; recorded payment amounts take precedence and failed payments are excluded.'];
+      if (rep.total?.converted) notes.push(`Some amounts were converted to ${c.currency} using ${FX_SOURCE} (${c.fx?.rateDate || ''}); converted totals are estimates.`);
+      if (missing.length) notes.push(`Excluded (no exchange rate): ${missing.join(', ')}.`);
+      if (s.sampleData) notes.push('Contains labelled sample data.');
+      const bytes = buildReportPDF({
+        title: `SUBSCOPE - ${TYPES[ui.type].label}`,
+        meta: [`Period: ${ui.from} to ${ui.to}`, `Reporting currency: ${c.currency}${ui.category ? ` - Category: ${catLabel(ui.category)}` : ''}`, `Generated ${new Date().toLocaleString('en-GB')}`],
+        total: rep.total ? { label: rep.totalLabel || 'Total', value: plain(total(rep.total)) } : null,
+        chart: (rep.chart || []).map((d) => ({ label: d.label, value: d.value })),
+        header: rep.header,
+        rows: rep.rows.map((row) => row.map(plain)),
+        notes,
+      });
+      downloadFile(`subscope-${ui.type}-${ui.from}-to-${ui.to}.pdf`, bytes, 'application/pdf');
+      toast('PDF downloaded');
+    } catch (e) { console.error(e); toast('Could not create the PDF.', 'error'); }
+  };
   root.querySelector('[data-csv]').onclick = () => {
     const meta = [[`SUBSCOPE — ${TYPES[ui.type].label}`], [`Period: ${ui.from} to ${ui.to}`], [`Reporting currency: ${c.currency}`], []];
     const head = rep.header.map((h) => h.replace(/ \(.*\)$/, '')).concat(ui.type === 'upcoming' || ui.type === 'price' || ui.type === 'savings' ? ['Currency'] : []);

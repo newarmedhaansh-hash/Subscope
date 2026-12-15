@@ -8,6 +8,7 @@ import { searchProviders } from './core/catalog.js';
 import { esc, $, ctx, initTooltips, toast, money, logo, catLabel } from './ui.js';
 import { computeNotifications } from './notifications.js';
 import { openSubscriptionForm } from './views/subform.js';
+import { initI18n, t } from './i18n.js';
 
 const I = (d) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
 export const ROUTES = [
@@ -104,7 +105,7 @@ async function render() {
     view.replaceWith(fresh);
     const cleanup = mod.render(fresh, { navigate, openSubscriptionForm });
     current = { id, mod, cleanup };
-    document.title = `${route.label} · SUBSCOPE`;
+    document.title = `${t(route.label)} · SUBSCOPE`;
   } catch (e) {
     console.error(e);
     view.innerHTML = `<div class="card empty"><div class="icon">⚠️</div><h2>Something went wrong</h2><p>${esc(e.message)}</p><div class="row"><button class="btn" onclick="location.reload()">Reload</button></div></div>`;
@@ -195,6 +196,7 @@ async function refreshRatesIfStale() {
   catch { fxInFlight = false; fxFailedAt = Date.now(); if (!s.fx) toast('Exchange rates are unavailable offline. Amounts in other currencies are excluded from totals until rates load.', 'error'); }
 }
 
+initI18n();
 initTooltips();
 initSearch();
 initChrome();
