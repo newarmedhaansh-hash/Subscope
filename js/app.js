@@ -108,6 +108,7 @@ async function render() {
     document.title = `${t(route.label)} · SUBSCOPE`;
   } catch (e) {
     console.error(e);
+    if (window.__recoverStale?.(e.message)) { view.innerHTML = '<div class="card empty"><p>Updating SUBSCOPE…</p></div>'; return; }
     view.innerHTML = `<div class="card empty"><div class="icon">⚠️</div><h2>Something went wrong</h2><p>${esc(e.message)}</p><div class="row"><button class="btn" onclick="location.reload()">Reload</button></div></div>`;
   }
 }
@@ -206,7 +207,7 @@ subscribe(() => {
   if (current?.mod?.autoRefresh === false && routeId() === current.id) { renderNav(); renderBanner(); renderProfile(); renderNotifBadge(); current.mod.onState?.(); return; }
   render();
 });
-render().then(refreshRatesIfStale);
+render().then(() => { sessionStorage.removeItem('subscope.recovered'); refreshRatesIfStale(); });
 
 // Device notifications on open and every 30 minutes while open.
 const deviceNotify = () => { const s = getState(); if (s.profile && !isLocked()) import('./notifications.js').then((m) => m.pushDeviceNotifications(ctx())).catch(() => {}); };
