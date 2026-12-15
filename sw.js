@@ -2,7 +2,7 @@
 // Same-origin files are fetched from the network first (so updates show up
 // immediately) and fall back to the cache when offline. Other origins
 // (exchange rates, Google sign-in) are never cached.
-const CACHE = 'subscope-v7';
+const CACHE = 'subscope-v8';
 const SHELL = [
   "./",
   "./css/styles.css",
@@ -64,8 +64,10 @@ self.addEventListener('activate', (e) => {
 self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url);
   if (e.request.method !== 'GET' || url.origin !== self.location.origin || url.pathname.includes('/tests/')) return;
+  // 'no-cache' revalidates with the server every time, so after an update the
+  // browser never mixes old and new files (which breaks module imports).
   e.respondWith(
-    fetch(e.request)
+    fetch(e.request.mode === 'navigate' ? url.href : e.request, { cache: 'no-cache' })
       .then((res) => {
         if (res.ok) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(e.request, copy)); }
         return res;

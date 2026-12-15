@@ -16,10 +16,10 @@ export function render(root, { navigate }) {
     <div class="brand" style="justify-content:center;margin-bottom:18px"><svg viewBox="0 0 32 32" width="30" height="30"><circle cx="16" cy="16" r="11" fill="none" stroke="var(--accent)" stroke-width="3"/><circle cx="16" cy="16" r="4" fill="var(--accent-2)"/></svg><span>SUBSCOPE</span></div>
     <div class="card" style="padding:28px;text-align:center">
       <div style="font-size:34px">🔒</div><h1 class="mt-s">Locked</h1>
-      <p class="muted mt-s">${ses.provider === 'google' ? `${esc(ses.email)} — ` : ''}your data is encrypted. Enter your passcode to unlock.</p>
+      <p class="muted mt-s">${ses.provider === 'google' ? `${esc(ses.email)} — ` : ses.name ? `<b data-no-i18n>${esc(ses.name)}</b> — ` : ''}your data is encrypted. Enter your passcode to unlock.</p>
       <form class="stack mt" data-form><input class="input" type="password" name="pass" autocomplete="current-password" placeholder="Passcode" aria-label="Passcode" autofocus/>
         <button class="btn primary" style="justify-content:center" data-go>Unlock</button><p class="small bad" data-msg></p></form>
-      <div class="row mt" style="justify-content:center"><button class="btn sm ghost" data-switch>Use another account</button><button class="btn sm ghost" data-forgot>Forgot passcode?</button></div>
+      <div class="row mt" style="justify-content:center"><button class="btn sm ghost" data-switch>Switch profile</button><button class="btn sm ghost" data-forgot>Forgot passcode?</button></div>
     </div></div>`;
   const f = root.querySelector('[data-form]');
   const msg = root.querySelector('[data-msg]');

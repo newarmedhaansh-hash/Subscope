@@ -12,7 +12,6 @@ const START = [
   ['manual', 'Add subscriptions manually', 'Start with the services you know you pay for.'],
   ['csv', 'Import a CSV statement', 'Detect recurring charges from a bank or card export — processed in your browser.'],
   ['directory', 'Explore the provider directory', 'Pick from well-known services to pre-fill details.'],
-  ['bank', 'Connect a financial data provider', 'Not available in the local edition.', true],
   ['sample', 'Explore with sample data', 'Clearly labelled demo subscriptions you can remove anytime.'],
 ];
 
@@ -32,7 +31,7 @@ export function render(root, { navigate }) {
   let body = '';
   if (d.step === 1) body = `<h1>Welcome to SUBSCOPE</h1><p class="muted mt-s">Complete visibility, intelligence and control over your recurring commitments.</p>
     <div class="stack mt"><label class="field">What should we call you? *<input class="input" name="name" maxlength="60" value="${esc(d.name)}" autofocus/></label>
-    <div class="note">${ses?.provider === 'google' ? `Signed in with Google as <b>${esc(ses.email)}</b>. Your subscriptions are kept separately for this account, in this browser on this device.` : 'You’re using a <b>local profile</b> with no account. Your data stays in this browser on this device.'}</div></div>`;
+    <div class="note">${ses?.provider === 'google' ? `Signed in with Google as <b>${esc(ses.email)}</b>. Your subscriptions are kept separately for this account, in this browser on this device.` : 'Your subscriptions are saved in this profile, on this device only. Add a passcode later in Settings → Account to lock it.'}</div></div>`;
   if (d.step === 2) body = `<h1>Your region</h1><p class="muted mt-s">Used for currency, dates and payment timing.</p>
     <div class="form-grid mt"><label class="field">Country<select class="input" name="country">${COUNTRIES.map(([c, n]) => `<option value="${c}" ${d.country === c ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label>
     <label class="field">Preferred currency<select class="input" name="currency">${[...new Set([d.currency, ...COMMON_CURRENCIES])].map((c) => `<option ${c === d.currency ? 'selected' : ''}>${c}</option>`).join('')}</select></label>

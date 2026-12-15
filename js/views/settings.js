@@ -1,17 +1,16 @@
-import { getState, saveProfile, setPlan, setFx, exportData, importData, exportEncrypted, importEncrypted, isEncryptedBackup, deleteAllData, loadSampleData, clearSampleData, addCustomCategory, removeCustomCategory, defaultNotificationPrefs } from '../store.js';
-import { PLANS, FEATURES, limit } from '../core/entitlements.js';
+import { getState, saveProfile, setFx, exportData, importData, exportEncrypted, importEncrypted, isEncryptedBackup, deleteAllData, loadSampleData, clearSampleData, addCustomCategory, removeCustomCategory, defaultNotificationPrefs } from '../store.js';
 import { fetchRates, FX_SOURCE, FX_EXTRA_SOURCE } from '../core/fx.js';
 import { COUNTRIES } from '../core/catalog.js';
 import { COMMON_CURRENCIES, isValidCurrency, minorToInput } from '../core/money.js';
 import { describeInterval } from '../core/billing.js';
 import { esc, ctx, toast, confirmDialog, downloadFile, toCSV, catLabel, pill, modal } from '../ui.js';
-import { getSession, signOut, googleConfigured, forgetAccount } from '../auth.js';
+import { getSession, signOut, googleConfigured, forgetAccount, removeProfile } from '../auth.js';
 import { switchAccount, isEncrypted, enableEncryption, changePasscode, disableEncryption, lock, autoLockMinutes, setAutoLock } from '../store.js';
 import { googleSetup } from './signin.js';
 import { LANGUAGES, getLanguage, setLanguage } from '../i18n.js';
 
 export const autoRefresh = false;
-const TABS = [['account', 'Account'], ['profile', 'Profile'], ['notifications', 'Notifications'], ['plan', 'Plan'], ['categories', 'Categories'], ['currency', 'Exchange rates'], ['integrations', 'Integrations'], ['data', 'Data & privacy'], ['audit', 'Audit log']];
+const TABS = [['account', 'Account'], ['profile', 'Profile'], ['notifications', 'Notifications'], ['categories', 'Categories'], ['currency', 'Exchange rates'], ['data', 'Data & privacy'], ['audit', 'Audit log']];
 let tab = 'account';
 
 export function timeZones() {
@@ -26,15 +25,14 @@ export function render(root) {
   const n = p.notifications || defaultNotificationPrefs();
   const c = ctx();
   const used = [...new Set(s.subscriptions.map((x) => x.currency).concat(c.currency))];
-  const activeCount = s.subscriptions.filter((x) => x.status !== 'archived').length;
 
   const ses = getSession() || {};
   const panels = {
     account: `<div class="stack" style="max-width:640px">
       <div class="card" style="background:var(--bg-2)"><div class="row">${ses.picture ? `<img src="${esc(ses.picture)}" alt="" width="44" height="44" style="border-radius:50%" referrerpolicy="no-referrer"/>` : ''}
-        <div><b>${ses.provider === 'google' ? esc(ses.name || ses.email) : 'Local profile'}</b><div class="small muted">${ses.provider === 'google' ? `Signed in with Google · ${esc(ses.email)}` : 'No account — data belongs to whoever uses this browser'}</div>
-        ${ses.signedInAt ? `<div class="small faint">Signed in ${new Date(ses.signedInAt).toLocaleString(c.locale)} · session lasts 30 days</div>` : ''}</div></div>
-        <div class="row mt"><button class="btn" data-signout>${ses.provider === 'google' ? 'Sign out' : 'Switch account'}</button></div></div>
+        <div><b data-no-i18n>${esc(ses.provider === 'google' ? ses.name || ses.email : ses.name || p.name || 'My profile')}</b><div class="small muted">${ses.provider === 'google' ? `Signed in with Google · ${esc(ses.email)}` : 'Profile on this device'}</div></div></div>
+        <div class="row mt"><button class="btn" data-signout>${ses.provider === 'google' ? 'Sign out' : 'Switch profile'}</button></div>
+        <p class="small faint mt-s">Each profile keeps its own subscriptions, separate from other people using this device. Add a passcode below so nobody else can open yours.</p></div>
       <div class="card"><div class="spread"><b>Passcode lock & encryption</b>${isEncrypted() ? pill('active', 'On — AES-256') : pill('archived', 'Off')}</div>
         <p class="small muted mt-s">${isEncrypted() ? 'Your data is encrypted in this browser. It can only be read after entering your passcode.' : 'Encrypt everything SUBSCOPE stores for this account with a passcode only you know. Without it, the data can’t be read — even by someone with access to this browser.'}</p>
         ${isEncrypted() ? `<form class="form-grid mt-s" data-pchange>
@@ -48,11 +46,8 @@ export function render(root) {
             <label class="check full"><input type="checkbox" name="ack"/> I understand a forgotten passcode can’t be recovered and the data would have to be erased.</label>
             <div class="full"><button class="btn sm primary">Turn on encryption</button></div></form>`}
         <p class="small faint mt-s">PBKDF2 (310,000 rounds) + AES-256-GCM via your browser’s built-in Web Crypto. The passcode and key are never stored.</p></div>
-      <div class="card"><div class="spread"><b>Google sign-in</b>${googleConfigured() ? pill('active', 'Set up') : pill('archived', 'Not set up')}</div>
-        <p class="small muted mt-s">Free. Needs a one-time OAuth client ID from your own Google Cloud project.</p><div class="row mt-s"><button class="btn sm" data-gsetup>${googleConfigured() ? 'Change settings' : 'Set up Google sign-in'}</button></div></div>
-      <div class="card unavailable"><div class="spread"><b>Sign in with Apple</b><span class="tag-soon">Needs paid Apple Developer membership</span></div>
-        <p class="small muted mt-s">Apple requires a US$99/year developer membership, an HTTPS domain and a verifying server, so it can’t be offered in this free edition.</p></div>
-      <div class="note">How sign-in works here: Google confirms who you are, and SUBSCOPE keeps each account’s subscriptions separate in this browser. There is no server, so data is not synced between devices and isn’t encrypted — anyone with access to this browser’s storage could read it. Only your Google account id, name, email and picture are kept; the sign-in token itself is discarded.</div></div>`,
+      <details class="card"><summary class="small muted" style="cursor:pointer">Advanced: Google sign-in ${googleConfigured() ? pill('active', 'Set up') : ''}</summary>
+        <p class="small muted mt-s">Optional and only needed if you prefer signing in with Google instead of a profile. It needs a free one-time setup in your own Google Cloud project.</p><div class="row mt-s"><button class="btn sm" data-gsetup>${googleConfigured() ? 'Change settings' : 'Set up Google sign-in'}</button></div></details></div>`,
     profile: `<form class="form-grid" id="pf" style="max-width:720px">
       <label class="field">Name<input class="input" name="name" maxlength="60" value="${esc(p.name || '')}" required/></label>
       <label class="field">Country<select class="input" name="country">${COUNTRIES.map(([code, name]) => `<option value="${code}" ${p.country === code ? 'selected' : ''}>${esc(name)}</option>`).join('')}</select></label>
@@ -64,19 +59,11 @@ export function render(root) {
     notifications: `<form id="nf" class="stack" style="max-width:640px">
       <fieldset><legend>Channels</legend>
         <label class="check"><input type="checkbox" name="inApp" ${n.inApp ? 'checked' : ''}/> In-app notifications</label>
-        <label class="check unavailable"><input type="checkbox" disabled/> Email notifications <span class="tag-soon">Unavailable — needs a mail server</span></label>
         <label class="check ${'Notification' in window ? '' : 'unavailable'}"><input type="checkbox" name="device" ${n.device && 'Notification' in window && Notification.permission === 'granted' ? 'checked' : ''} ${'Notification' in window ? '' : 'disabled'}/> Device notifications ${'Notification' in window ? (Notification.permission === 'denied' ? '<span class="tag-soon">Blocked in your browser settings</span>' : '') : '<span class="tag-soon">Not supported in this browser</span>'}</label>
-        <p class="small faint">Device notifications appear when SUBSCOPE is opened or while it’s open — there’s no server to send them while it’s closed. For reminders that always arrive, use <a href="#/calendar">Calendar → Add to my calendar</a>. On iPhone, add SUBSCOPE to your Home Screen first.</p>
-        <label class="check unavailable"><input type="checkbox" disabled/> Background push notifications <span class="tag-soon">Unavailable — needs a push server</span></label></fieldset>
+        <p class="small faint">Device notifications appear when SUBSCOPE is opened or while it’s open — there’s no server to send them while it’s closed. For reminders that always arrive, use <a href="#/calendar">Calendar → Add to my calendar</a>. On iPhone, add SUBSCOPE to your Home Screen first.</p></fieldset>
       <fieldset><legend>Alert types</legend>${[['upcoming', 'Upcoming payments'], ['trial', 'Trial expirations'], ['renewal', 'Annual renewals'], ['priceIncrease', 'Price increases'], ['failed', 'Failed or overdue payments'], ['unusual', 'Unusual recurring charges (from imports)']].map(([k, l]) => `<label class="check"><input type="checkbox" name="${k}" ${n[k] ? 'checked' : ''}/> ${l}</label>`).join('')}</fieldset>
       <fieldset><legend>Remind me before payments</legend>${[[7, 'Seven days before'], [3, 'Three days before'], [1, 'One day before'], [0, 'On the payment date']].map(([d, l]) => `<label class="check"><input type="checkbox" name="lead" value="${d}" ${(n.leadDays || []).map(Number).includes(d) ? 'checked' : ''}/> ${l}</label>`).join('')}</fieldset>
       <div><button class="btn primary">Save preferences</button></div></form>`,
-    plan: `<div class="note mb">SUBSCOPE is free to run. There is no payment provider — switching plan is free and instant. Plans exist so features can be packaged later; every gate in the app checks the plan below.</div>
-      <div class="grid g4">${Object.entries(PLANS).map(([k, pl]) => `<div class="card" style="${s.plan === k ? 'border-color:var(--accent)' : ''}"><div class="spread"><h2>${pl.label}</h2>${s.plan === k ? pill('active', 'Current') : ''}</div>
-        <div class="small muted mt-s">${pl.limits.subscriptions === Infinity ? 'Unlimited' : pl.limits.subscriptions} subscriptions · ${pl.limits.householdMembers} household member${pl.limits.householdMembers === 1 ? '' : 's'}</div>
-        <ul class="small" style="padding-left:18px">${Object.entries(FEATURES).map(([f, l]) => `<li class="${pl.features.includes(f) ? '' : 'faint'}" style="${pl.features.includes(f) ? '' : 'text-decoration:line-through'}">${l}</li>`).join('')}</ul>
-        ${s.plan !== k ? `<button class="btn ${k === 'premium' || k === 'family' ? 'primary' : ''}" data-plan="${k}">Switch to ${pl.label}</button>` : ''}</div>`).join('')}</div>
-      <div class="card mt unavailable"><div class="spread"><b>Business</b><span class="tag-soon">Future expansion</span></div><p class="small muted mt-s">Software subscription management, employee tracking, department spend, SaaS intelligence, vendor management and renewal monitoring.</p></div>`,
     categories: `<div style="max-width:640px"><form class="row mb" id="cf"><input class="input" style="flex:1" name="label" maxlength="40" placeholder="New category name" required/><button class="btn primary">Add category</button></form>
       ${s.customCategories.length ? `<table><tbody>${s.customCategories.map((k) => `<tr><td>${esc(k.label)}</td><td class="r muted small">${s.subscriptions.filter((x) => x.category === k.id).length} subscriptions</td><td class="r"><button class="btn sm ghost" data-rmcat="${k.id}">Remove</button></td></tr>`).join('')}</tbody></table>` : '<p class="muted">No custom categories. Built-in categories cover entertainment, technology, lifestyle, education, finance, household and professional services.</p>'}</div>`,
     currency: `<div style="max-width:720px"><p class="muted">Totals are shown in <b>${esc(c.currency)}</b>. Amounts in other currencies are converted with ${esc(FX_SOURCE)}; currencies the ECB doesn’t publish come from the ${esc(FX_EXTRA_SOURCE)}. Both are free, key-less public sources. Original amounts and currencies are always stored unchanged; converted totals are labelled “≈”.</p>
@@ -84,15 +71,6 @@ export function render(root) {
         <table class="mt"><thead><tr><th>Currency</th><th>Source</th><th class="r">1 ${esc(c.currency)} =</th></tr></thead><tbody>${used.filter((x) => x !== c.currency).map((x) => `<tr><td>${x}</td><td class="small muted">${s.fx.rates[x] ? (s.fx.extraCodes?.includes(x) ? 'currency-api' : 'ECB') : '—'}</td><td class="r">${s.fx.rates[x] && s.fx.rates[c.currency] ? (s.fx.rates[x] / s.fx.rates[c.currency]).toFixed(4) + ' ' + x : '<span class="bad">not available</span>'}</td></tr>`).join('') || '<tr><td colspan="3" class="muted">All your subscriptions use your display currency.</td></tr>'}</tbody></table>
         ${used.filter((x) => !s.fx.rates[x]).length ? `<p class="small bad mt-s">No rate available for: ${used.filter((x) => !s.fx.rates[x]).join(', ')}. These are excluded from converted totals.</p>` : ''}`
         : '<div class="spread"><span class="muted">No exchange rates loaded yet.</span><button class="btn primary" data-fx>Load rates</button></div>'}</div></div>`,
-    integrations: `<div class="grid g2">${[
-      ['Open banking / account aggregation', 'Connect bank accounts through a regulated provider to detect recurring payments automatically. SUBSCOPE never asks for banking passwords or card security codes.', 'Not connected'],
-      ['Card & payment notifications', 'Receive charge notifications from payment providers.', 'Not connected'],
-      ['Provider price monitoring', 'Watch official provider pricing pages for announced changes.', 'Not connected'],
-      ['Email notifications', 'Send reminders by email.', 'Needs a mail server'],
-      ['Cloud sync & multi-device', 'Sync data via a Supabase backend (schema provided in supabase/schema.sql, free tier compatible).', 'Not configured'],
-      ['Provider usage data', 'Import usage from providers that expose it with your consent.', 'Not connected'],
-    ].map(([t, d, st]) => `<div class="card unavailable"><div class="spread"><b>${t}</b><span class="tag-soon">${st}</span></div><p class="small muted mt-s">${d}</p></div>`).join('')}</div>
-      <div class="card mt"><b>Available now</b><p class="small muted mt-s">CSV statement import with recurring-payment detection works today, entirely in your browser. <a href="#/import">Import transactions →</a></p></div>`,
     data: `<div class="stack" style="max-width:720px">
       <div class="note">Everything is stored only in this browser (localStorage) on this device. Nothing is uploaded. Clearing your browser data will erase it — export regularly. Exchange-rate requests to ${esc(FX_SOURCE)} and the ${esc(FX_EXTRA_SOURCE)} contain no personal data.</div>
       <div class="card" data-offline-card><div class="spread"><b>Offline mode</b><span data-offline>${pill('archived', 'Checking…')}</span></div><p class="small muted mt-s">When ready, SUBSCOPE opens without internet on this device. Exchange rates and Google sign-in still need a connection.</p></div>
@@ -103,12 +81,12 @@ export function render(root) {
     audit: `<p class="muted mb">A record of changes made in SUBSCOPE (last 500).</p>${s.audit.length ? `<div class="table-wrap"><table><thead><tr><th>When</th><th>Action</th><th>Detail</th></tr></thead><tbody>${s.audit.slice(0, 200).map((a) => `<tr><td class="small">${new Date(a.at).toLocaleString(c.locale)}</td><td class="mono small">${esc(a.action)}</td><td class="small muted">${esc(a.detail)}</td></tr>`).join('')}</tbody></table></div>` : '<p class="muted">No activity yet.</p>'}`,
   };
 
-  root.innerHTML = `<div class="page-head"><div><h1>Settings</h1><p>Profile, preferences, plan and your data.</p></div></div>
+  root.innerHTML = `<div class="page-head"><div><h1>Settings</h1><p>Profile, preferences and your data.</p></div></div>
     <div class="seg mb" style="flex-wrap:wrap">${TABS.map(([k, l]) => `<button class="${tab === k ? 'on' : ''}" data-tab="${k}">${l}</button>`).join('')}</div>
     <div class="card">${panels[tab] || panels.profile}</div>`;
 
   const fresh = () => { const el = root.cloneNode(false); root.replaceWith(el); render(el); };
-  root.querySelector('[data-signout]')?.addEventListener('click', () => { signOut(); switchAccount(); location.hash = '#/signin'; toast('Signed out'); });
+  root.querySelector('[data-signout]')?.addEventListener('click', () => { signOut(); switchAccount(); location.hash = '#/signin'; });
   root.querySelector('[data-gsetup]')?.addEventListener('click', () => googleSetup(fresh));
   const busy = (form, on) => form.querySelectorAll('button').forEach((b) => (b.disabled = on));
   const pe = root.querySelector('[data-penable]');
@@ -158,11 +136,6 @@ export function render(root) {
     saveProfile({ notifications: prefs }); toast('Notification preferences saved');
     if (device) { const { pushDeviceNotifications } = await import('../notifications.js'); pushDeviceNotifications(ctx(), { test: true }); }
   };
-  root.querySelectorAll('[data-plan]').forEach((b) => (b.onclick = () => {
-    const k = b.dataset.plan;
-    if (activeCount > limit(k, 'subscriptions')) toast(`Note: you have ${activeCount} subscriptions; ${PLANS[k].label} allows ${limit(k, 'subscriptions')}. Existing ones are kept but you can’t add more.`, 'error');
-    setPlan(k); toast(`Plan changed to ${PLANS[k].label}`); fresh();
-  }));
   const cf = root.querySelector('#cf');
   if (cf) cf.onsubmit = (e) => { e.preventDefault(); const l = cf.label.value.trim(); if (!l) return; addCustomCategory(l); toast('Category added'); fresh(); };
   root.querySelectorAll('[data-rmcat]').forEach((b) => (b.onclick = async () => {
@@ -207,6 +180,7 @@ export function render(root) {
     if (await confirmDialog({ title: 'Delete everything?', text: 'Your profile, all subscriptions, payment records, price history, household, imports and settings will be permanently erased from this browser. This cannot be undone.', confirm: 'Delete permanently', danger: true })) {
       deleteAllData();
       if (ses.provider === 'google') forgetAccount('google', ses.sub);
+      else removeProfile(ses.pid || 'default');
       signOut(); switchAccount(); location.hash = '#/signin';
     }
   });

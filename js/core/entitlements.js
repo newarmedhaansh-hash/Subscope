@@ -1,7 +1,5 @@
-// Plan entitlements. Every gated feature in the UI calls `can()` / `limit()` —
-// nothing is a decorative lock. SUBSCOPE is free to run: there is no payment
-// provider, so the plan is chosen in Settings at no cost. The tiers exist so a
-// hosted edition could attach billing later without touching feature code.
+// Feature access. SUBSCOPE is completely free, so every feature is included for
+// everyone. The checks stay in place (they always pass) so views don't change.
 
 export const FEATURES = {
   manualTracking: 'Manual subscription tracking',
@@ -33,12 +31,13 @@ export const PLANS = {
   family: { label: 'Family', features: PREMIUM, limits: { subscriptions: Infinity, householdMembers: 6 } },
 };
 
-export function can(plan, feature) {
-  return (PLANS[plan] || PLANS.free).features.includes(feature);
+export function can() {
+  return true;
 }
 
+const LIMITS = { subscriptions: Infinity, householdMembers: 12 };
 export function limit(plan, key) {
-  return (PLANS[plan] || PLANS.free).limits[key];
+  return LIMITS[key];
 }
 
 export function requiredPlan(feature) {

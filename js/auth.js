@@ -1,4 +1,6 @@
-// Sign-in. Google sign-in uses Google Identity Services (free): the user signs in
+// Sign-in. The default is device profiles: each person on this device creates a
+// named profile (no setup, no internet) and can protect it with a passcode, which
+// encrypts that profile's data. Optionally, Google sign-in uses Google Identity Services (free): the user signs in
 // in Google's own popup and Google returns a signed ID token. SUBSCOPE checks the
 // token's claims, keeps only the account id, name, email and picture, and uses
 // the account id to keep each person's data separate on this device. The raw
@@ -7,9 +9,6 @@
 // Without a backend there is no server-side token verification and data is not
 // encrypted, so this identifies whose data to show on a shared device — it is not
 // protection against someone with access to the browser's storage.
-//
-// Apple sign-in needs a paid Apple Developer Program membership, a verified HTTPS
-// domain and a server to verify tokens, so it is not available in this free edition.
 
 const CONFIG_KEY = 'subscope.config';
 const SESSION_KEY = 'subscope.session';
@@ -45,7 +44,69 @@ function setSession(s) {
   localStorage.setItem(SESSION_KEY, JSON.stringify({ ...s, signedInAt: new Date().toISOString(), expiresAt: new Date(Date.now() + SESSION_DAYS * 864e5).toISOString() }));
 }
 
-export function startLocalSession() { setSession({ provider: 'local' }); }
+/* ---------------- Device profiles ---------------- */
+
+const PROFILES_KEY = 'subscope.profiles';
+const newId = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2));
+const saveProfiles = (list) => localStorage.setItem(PROFILES_KEY, JSON.stringify(list));
+
+function legacyName() {
+  try { return JSON.parse(localStorage.getItem('subscope.v1'))?.profile?.name || ''; } catch { return ''; }
+}
+
+/** Profiles on this device. Data saved before profiles existed appears as "default". */
+export function listProfiles() {
+  let list;
+  try { list = JSON.parse(localStorage.getItem(PROFILES_KEY)) || []; } catch { list = []; }
+  const legacy = localStorage.getItem('subscope.v1') || localStorage.getItem('subscope.v1:enc');
+  if (legacy && !list.some((p) => p.id === 'default')) {
+    list.push({ id: 'default', name: legacyName() || 'My profile', createdAt: new Date().toISOString() });
+    saveProfiles(list);
+  }
+  return list.sort((a, b) => (b.lastUsed || '').localeCompare(a.lastUsed || ''));
+}
+
+export function createProfile(name) {
+  const n = String(name || '').trim().slice(0, 40);
+  if (!n) throw new Error('Enter a name for the profile.');
+  const list = listProfiles();
+  if (list.length >= 20) throw new Error('This device already has 20 profiles.');
+  if (list.some((p) => p.name.toLowerCase() === n.toLowerCase())) throw new Error('A profile with that name already exists.');
+  // The first profile on a fresh device uses the original storage key.
+  const p = { id: list.length || localStorage.getItem('subscope.v1') ? newId() : 'default', name: n, createdAt: new Date().toISOString() };
+  saveProfiles([...list, p]);
+  return p;
+}
+
+export function openProfile(id) {
+  const list = listProfiles();
+  const p = list.find((x) => x.id === id);
+  if (!p) throw new Error('That profile no longer exists.');
+  p.lastUsed = new Date().toISOString();
+  saveProfiles(list);
+  setSession({ provider: 'local', pid: p.id, name: p.name });
+}
+
+export function renameProfile(id, name) {
+  const n = String(name || '').trim().slice(0, 40);
+  if (!n) return;
+  const list = listProfiles();
+  const p = list.find((x) => x.id === id);
+  if (!p || p.name === n) return;
+  p.name = n; saveProfiles(list);
+  const ses = getSession();
+  if (ses?.provider === 'local' && (ses.pid || 'default') === id) localStorage.setItem(SESSION_KEY, JSON.stringify({ ...ses, name: n }));
+}
+
+export function removeProfile(id) { saveProfiles(listProfiles().filter((p) => p.id !== id)); }
+
+export const isProfileLocked = (id) => !!localStorage.getItem(dataKeyFor({ provider: 'local', pid: id }) + ':enc');
+
+/** Kept for older callers: opens (or creates) the default profile. */
+export function startLocalSession() {
+  if (!listProfiles().some((p) => p.id === 'default')) saveProfiles([...listProfiles(), { id: 'default', name: 'My profile', createdAt: new Date().toISOString() }]);
+  openProfile('default');
+}
 
 export function signOut() {
   const s = getSession();
@@ -56,6 +117,7 @@ export function signOut() {
 /** Storage key for the signed-in account's data. Local profile keeps the original key. */
 export function dataKeyFor(session) {
   if (session?.provider === 'google' && session.sub) return `subscope.v1:google:${session.sub}`;
+  if (session?.provider === 'local' && session.pid && session.pid !== 'default') return `subscope.v1:local:${session.pid}`;
   return 'subscope.v1';
 }
 

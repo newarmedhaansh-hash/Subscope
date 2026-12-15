@@ -6,7 +6,7 @@ import { isValidISO, todayISO, addMonths, addDays } from './core/dates.js';
 import { isValidCurrency, toMinor } from './core/money.js';
 import { FREQUENCIES, UNITS } from './core/billing.js';
 import { limit } from './core/entitlements.js';
-import { getSession, dataKeyFor } from './auth.js';
+import { getSession, dataKeyFor, renameProfile } from './auth.js';
 import * as Vault from './core/vault.js';
 import * as Receipts from './core/receipts.js';
 
@@ -185,6 +185,8 @@ export function saveProfile(profile) {
     if (!s.household.members.length) s.household.members = [{ id: 'me', name: s.profile.name || 'You', role: 'owner', email: '', status: 'active' }];
     else s.household.members = s.household.members.map((m) => (m.id === 'me' ? { ...m, name: s.profile.name || m.name } : m));
   }, 'profile.updated');
+  const ses = getSession();
+  if (ses?.provider === 'local' && profile.name) renameProfile(ses.pid || 'default', profile.name);
 }
 
 export function defaultNotificationPrefs() {

@@ -14,14 +14,14 @@ python3 -m http.server 8791
 
 Then open http://localhost:8791. (ES modules need http://, so opening the file directly won't work.)
 
-Engine tests: http://localhost:8791/tests/index.html (57 tests: billing schedules, leap years, money maths, FX, analytics, detection, savings, CSV import, advisor, tax/discounts/refunds, goals, encryption, calendar export, PDF reports, encrypted receipts, translations, provider directory).
+Engine tests: http://localhost:8791/tests/index.html (58 tests: billing schedules, leap years, money maths, FX, analytics, detection, savings, CSV import, advisor, tax/discounts/refunds, goals, encryption, calendar export, PDF reports, encrypted receipts, translations, provider directory).
 
 ## Sign-in
 
-- **Google (free):** one-time setup. Create an OAuth client ID (type "Web application") in your own Google Cloud project, add `http://localhost:8791` and `http://localhost` as authorised JavaScript origins, then paste the client ID under Sign in → Continue with Google (or Settings → Account). Each Google account gets its own separate data on this device.
-- **Apple:** not available. Sign in with Apple needs a paid Apple Developer Program membership (US$99/yr), an HTTPS domain and a verifying server.
-- **No account:** "Continue without an account" uses a local profile.
-- There is no server, so sign-in decides whose data is shown. Data isn't synced between devices (encryption is optional, see below), and the Google token itself is never stored.
+- **Profiles (default, no setup):** on first open you type your name and a profile is created. Several people can share one device; each profile has its own data, and the "Who's using SUBSCOPE?" screen lets you switch. Protect a profile with a passcode in Settings → Account, which also encrypts it.
+- **Google (optional, advanced):** Settings → Account → Advanced. Needs a free OAuth client ID from your own Google Cloud project, with your site added as an authorised JavaScript origin. Once set up, a Google button appears on the sign-in screen.
+- There is no server, so profiles and data stay on the device. Use a passcode-protected backup to move data to another device.
+- **Everything is free:** there are no plans, paywalls or locked features.
 
 ## Security, offline use and install
 
@@ -55,7 +55,7 @@ Engine tests: http://localhost:8791/tests/index.html (57 tests: billing schedule
 | AI Advisor | On-device analyst. Answers from your data, shows the working, flags missing info. No paid AI API. |
 | Reports | 9 report types, date range, category filter, CSV export, PDF download, print. |
 | Import | CSV statements → validation → recurring-payment detection → confirm matches. Runs in the browser. |
-| Settings | Profile, notifications, plans (free to switch), custom categories, exchange rates, data export/restore/delete, audit log. |
+| Settings | Account & passcode, profile & language, notifications, custom categories, exchange rates, data export/restore/delete, audit log. |
 
 ## Design decisions
 
@@ -64,5 +64,5 @@ Engine tests: http://localhost:8791/tests/index.html (57 tests: billing schedule
 - **Tax changes and discounts** apply from the day they're made, so past spending is never rewritten.
 - **Billing dates** derive from the first billing date, so month-end and Feb 29 anchors never drift.
 - **Provider directory** (250+ services) holds name, website and category only. No fabricated prices, plans or logos; monograms are used instead of logos.
-- **Not available** (needs a server or third party, labelled in the app): cloud accounts and sync, bank connections, email/push notifications, automatic provider price monitoring, household invites.
+- **Left out on purpose** (they need a paid service or a server): bank connections, email/push notifications, cloud sync, automatic provider price monitoring and Apple sign-in. The app doesn't show placeholders for them.
 - `supabase/schema.sql` is a full relational schema with row-level security, ready for an optional free-tier Supabase backend later.

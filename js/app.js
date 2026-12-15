@@ -46,7 +46,7 @@ function renderNav() {
   const s = getState();
   const id = routeId();
   $('#nav').innerHTML = ROUTES.map((r) => `<a class="nav-item ${r.id === id ? 'active' : ''}" href="#/${r.id}" ${r.id === id ? 'aria-current="page"' : ''}>${r.icon}<span>${r.label}</span>${r.feature && !can(s.plan, r.feature) ? `<span class="lock">${requiredPlan(r.feature)}</span>` : ''}</a>`).join('');
-  $('#sidebar-foot').innerHTML = `<div>${esc(PLANS[s.plan]?.label || 'Free')} plan · local edition</div><div class="mt-s">Data stays in this browser.</div>`;
+  $('#sidebar-foot').innerHTML = `<div>Free · every feature included</div><div class="mt-s">Data stays on this device.</div>`;
 }
 
 function renderBanner() {
@@ -168,15 +168,15 @@ function initChrome() {
     e.stopPropagation(); np.hidden = true;
     const p = getState().profile || {};
     const ses = getSession() || {};
-    pm.innerHTML = `<div style="padding:8px 10px"><b>${esc(p.name || 'Your profile')}</b><div class="small faint">${ses.provider === 'google' ? `Google · ${esc(ses.email)}` : 'Local profile (no account)'}</div><div class="small faint">${esc(p.country || '')} · ${esc(p.currency || '')} · ${esc(p.timeZone || '')}</div></div>
+    pm.innerHTML = `<div style="padding:8px 10px"><b>${esc(p.name || 'Your profile')}</b><div class="small faint">${ses.provider === 'google' ? `Google · ${esc(ses.email)}` : 'Profile on this device'}</div><div class="small faint">${esc(p.country || '')} · ${esc(p.currency || '')} · ${esc(p.timeZone || '')}</div></div>
       <a href="#/settings?tab=account">Account</a><a href="#/settings">Profile & preferences</a><a href="#/settings?tab=data">Export my data</a><a href="#/providers">Provider directory</a><a href="#/import">Import transactions</a>
-      ${isEncrypted() ? '<button data-lock>Lock now</button>' : ''}<button data-signout>${ses.provider === 'google' ? 'Sign out' : 'Switch account'}</button>`;
+      ${isEncrypted() ? '<button data-lock>Lock now</button>' : ''}<button data-signout>${ses.provider === 'google' ? 'Sign out' : 'Switch profile'}</button>`;
     pm.hidden = !pm.hidden;
   });
   pm.addEventListener('click', (e) => {
     pm.hidden = true;
     if (e.target.closest('[data-lock]')) { lock(); navigate('unlock'); return; }
-    if (e.target.closest('[data-signout]')) { signOut(); switchAccount(); navigate('signin'); toast('Signed out'); }
+    if (e.target.closest('[data-signout]')) { signOut(); switchAccount(); navigate('signin'); }
   });
   document.addEventListener('click', () => { np.hidden = true; pm.hidden = true; });
   $('#menu-btn').addEventListener('click', () => $('#app').classList.add('nav-open'));

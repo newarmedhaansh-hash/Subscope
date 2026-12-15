@@ -274,3 +274,4 @@ td.r, th.r { text-align: right; }
   th, td { border-color: #ccc; color: #000; } .muted, .faint, th { color: #444 !important; }
   .chart text { fill: #333; }
 }
+[hidden] { display: none !important; }

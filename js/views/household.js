@@ -47,7 +47,7 @@ export function render(root) {
   root.innerHTML = `
   <div class="page-head"><div><h1>Household Manager</h1><p>Share the picture of recurring costs across your household — with privacy controls.</p></div>
     <div class="row"><button class="btn" data-rename>Rename household</button><button class="btn primary" data-add ${members.length >= max ? 'disabled' : ''}>+ Add member</button></div></div>
-  <div class="note mb">Local edition: members are profiles on this device so you can assign ownership and model permissions. <b>Email invitations and multi-device sync are not available</b> — they need a cloud backend (schema included in <span class="mono">supabase/schema.sql</span>). Your plan (${esc(PLANS[s.plan].label)}) allows ${max} member${max === 1 ? '' : 's'}.</div>
+  <div class="note mb">Add the people you share costs with, decide who owns each subscription and what each person can see. Use “Viewing as” to check what someone else would see. To give someone a copy, send them a passcode-protected backup from Settings → Data & privacy.</div>
   <div class="card mb"><div class="row"><b>${esc(s.household.name || 'My household')}</b><span class="muted">· Viewing as</span>
     <select class="input" style="width:auto" data-viewas>${members.map((m) => `<option value="${m.id}" ${m.id === viewer.id ? 'selected' : ''}>${esc(m.name)} (${esc(ROLES[m.role]?.label || m.role)})</option>`).join('')}</select>
     ${hidden ? `<span class="pill">${hidden} subscription${hidden === 1 ? '' : 's'} hidden by privacy settings</span>` : ''}</div></div>
@@ -75,7 +75,7 @@ export function render(root) {
         <td>${m.role !== 'owner' ? `<button class="btn sm ghost" data-rm="${m.id}">Remove</button>` : ''}</td></tr>`).join('')}
       </tbody></table></div>
       <div class="stack mt small">${Object.values(ROLES).map((r) => `<div><b>${r.label}:</b> <span class="muted">${r.desc}</span></div>`).join('')}</div>
-      <div class="row mt"><button class="btn sm" disabled title="Requires a cloud backend">Send email invite</button><span class="tag-soon">Coming soon</span></div></div>
+</div>
     <div class="card"><div class="card-head"><h2>Subscriptions visible to ${esc(viewer.name)}</h2></div>
       ${visible.length ? `<div class="table-wrap"><table><tbody>${visible.map((x) => `<tr><td><span class="row" style="gap:8px;flex-wrap:nowrap">${logo(x, true)}${esc(x.name)}</span></td><td class="small muted">${esc(catLabel(x.category))}</td><td>${esc(members.find((m) => m.id === (x.ownerId || 'me'))?.name || 'You')}</td><td>${x.shared ? pill('info', 'Shared') : pill('archived', 'Individual')}${x.private ? ' ' + pill('warn', 'Private') : ''}</td><td class="r">${total(A.monthlyRecurring(s, c, [x]))}/mo</td></tr>`).join('')}</tbody></table></div>
       <p class="faint small mt">Set ownership, sharing and privacy when adding or editing a subscription.</p>` : '<p class="muted">Nothing visible to this member.</p>'}</div>

@@ -150,7 +150,14 @@ test('recurring detection finds monthly charge and amount change', () => {
 });
 
 /* Entitlements */
-test('entitlements gate features', () => { ok(!E.can('free', 'advisor')); ok(E.can('premium', 'advisor')); eq(E.limit('free', 'subscriptions'), 10); eq(E.requiredPlan('savings'), 'Pro'); });
+test('every feature is free', () => { ok(E.can('free', 'advisor')); ok(E.can('free', 'advancedReports')); eq(E.limit('free', 'subscriptions'), Infinity); });
+test('device profiles keep data separate', () => {
+  eq(AU.dataKeyFor({ provider: 'local' }), 'subscope.v1');
+  eq(AU.dataKeyFor({ provider: 'local', pid: 'default' }), 'subscope.v1');
+  eq(AU.dataKeyFor({ provider: 'local', pid: 'abc' }), 'subscope.v1:local:abc');
+  eq(AU.dataKeyFor({ provider: 'google', sub: '42' }), 'subscope.v1:google:42');
+  eq(AU.dataKeyFor(null), 'subscope.v1');
+});
 
 /* Advisor */
 test('advisor answers from records with working', () => {
