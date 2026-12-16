@@ -8,6 +8,7 @@ import { getSession, signOut, googleConfigured, forgetAccount, removeProfile } f
 import { switchAccount, isEncrypted, enableEncryption, changePasscode, disableEncryption, lock, autoLockMinutes, setAutoLock } from '../store.js';
 import { googleSetup } from './signin.js';
 import { LANGUAGES, getLanguage, setLanguage } from '../i18n.js';
+import { THEMES, getTheme, setTheme } from '../theme.js';
 
 export const autoRefresh = false;
 const TABS = [['account', 'Account'], ['profile', 'Profile'], ['notifications', 'Notifications'], ['categories', 'Categories'], ['currency', 'Exchange rates'], ['data', 'Data & privacy'], ['audit', 'Audit log']];
@@ -54,6 +55,7 @@ export function render(root) {
       <label class="field">Preferred display currency<select class="input" name="currency">${[...new Set([p.currency || 'USD', ...COMMON_CURRENCIES])].map((x) => `<option ${x === p.currency ? 'selected' : ''}>${x}</option>`).join('')}</select></label>
       <label class="field">Time zone<select class="input" name="timeZone">${timeZones().map((z) => `<option ${z === p.timeZone ? 'selected' : ''}>${esc(z)}</option>`).join('')}</select></label>
       <label class="field">Language<select class="input" data-lang data-no-i18n>${LANGUAGES.map(([code, label]) => `<option value="${code}" ${code === getLanguage() ? 'selected' : ''}>${esc(label)}</option>`).join('')}</select><span class="faint small">Translates menus, buttons and headings on this device. Longer explanations stay in English.</span></label>
+      <label class="field">Appearance<select class="input" data-theme-pick>${THEMES.map(([k, l]) => `<option value="${k}" ${k === getTheme() ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select><span class="faint small">Saved on this device. Applies straight away.</span></label>
       <label class="field">Number & date format<select class="input" name="locale">${['en-US', 'en-GB', 'en-IN', 'en-AU', 'en-CA', 'de-DE', 'fr-FR', 'es-ES', 'it-IT', 'nl-NL', 'sv-SE', 'pl-PL', 'pt-BR', 'ja-JP', 'ko-KR', 'zh-CN', 'hi-IN'].map((l) => `<option ${l === (p.locale || c.locale) ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
       <div class="full"><button class="btn primary">Save profile</button></div></form>`,
     notifications: `<form id="nf" class="stack" style="max-width:640px">
@@ -116,6 +118,8 @@ export function render(root) {
   const pf = root.querySelector('#pf');
   const langSel = root.querySelector('[data-lang]');
   if (langSel) langSel.onchange = () => { setLanguage(langSel.value); location.reload(); };
+  const themeSel = root.querySelector('[data-theme-pick]');
+  if (themeSel) themeSel.onchange = () => setTheme(themeSel.value);
   if (pf) pf.onsubmit = (e) => {
     e.preventDefault();
     if (!pf.elements.name.value.trim()) { toast('Name is required.', 'error'); return; }

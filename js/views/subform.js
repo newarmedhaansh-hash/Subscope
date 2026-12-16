@@ -1,10 +1,10 @@
 // Add / edit subscription form (shared by several modules).
 
-import { getState, addSubscription, updateSubscription, addCustomCategory, today } from '../store.js';
+import { getState, addSubscription, updateSubscription, addCustomCategory, today, findDuplicates } from '../store.js';
 import { CATEGORY_GROUPS, PROVIDERS, PAYMENT_METHOD_TYPES, findProvider } from '../core/catalog.js';
 import { COMMON_CURRENCIES, toMinor, minorToInput } from '../core/money.js';
 import { FREQUENCIES, nextTaxHistory } from '../core/billing.js';
-import { modal, esc, toast, $ } from '../ui.js';
+import { modal, esc, toast, $, confirmDialog, money } from '../ui.js';
 
 function categoryOptions(selected) {
   const s = getState();
@@ -90,7 +90,7 @@ export function openSubscriptionForm(existing = null, prefill = {}) {
       const pc = $('[data-pricechange]', m);
       if (pc) f.amount.addEventListener('input', () => { const v = toMinor(f.amount.value, f.currency.value); pc.hidden = v === null || v === existing.amountMinor; });
 
-      $('[data-save]', m).addEventListener('click', () => {
+      $('[data-save]', m).addEventListener('click', async () => {
         m.querySelectorAll('[data-err]').forEach((e) => (e.textContent = ''));
         m.querySelectorAll('.invalid').forEach((e) => e.classList.remove('invalid'));
         const provider = PROVIDERS.find((x) => x.name.toLowerCase() === f.provider.value.trim().toLowerCase());
@@ -130,6 +130,14 @@ export function openSubscriptionForm(existing = null, prefill = {}) {
           const el = f.paymentMethod; el.classList.add('invalid');
           toast('Please don’t store full card numbers — use a label like “Visa ••4242”.', 'error');
           return;
+        }
+        if (!existing && data.name) {
+          const dups = findDuplicates(data);
+          if (dups.length) {
+            const list = dups.map((x) => `<b>${esc(x.name)}</b> (${money(x.amountMinor, x.currency)}, ${esc(x.status)})`).join(', ');
+            const ok = await confirmDialog({ title: 'You may already track this', text: `You already have ${list}. Paying twice for the same service is a common leak. Add another one anyway?`, confirm: 'Add anyway' });
+            if (!ok || !m.isConnected) return;
+          }
         }
         try {
           if (existing) {

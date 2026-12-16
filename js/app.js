@@ -9,6 +9,8 @@ import { esc, $, ctx, initTooltips, toast, money, logo, catLabel } from './ui.js
 import { computeNotifications } from './notifications.js';
 import { openSubscriptionForm } from './views/subform.js';
 import { initI18n, t } from './i18n.js';
+import { initTheme } from './theme.js';
+import { initShortcuts, showShortcuts } from './shortcuts.js';
 
 const I = (d) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
 export const ROUTES = [
@@ -170,12 +172,13 @@ function initChrome() {
     const p = getState().profile || {};
     const ses = getSession() || {};
     pm.innerHTML = `<div style="padding:8px 10px"><b>${esc(p.name || 'Your profile')}</b><div class="small faint">${ses.provider === 'google' ? `Google · ${esc(ses.email)}` : 'Profile on this device'}</div><div class="small faint">${esc(p.country || '')} · ${esc(p.currency || '')} · ${esc(p.timeZone || '')}</div></div>
-      <a href="#/settings?tab=account">Account</a><a href="#/settings">Profile & preferences</a><a href="#/settings?tab=data">Export my data</a><a href="#/providers">Provider directory</a><a href="#/import">Import transactions</a>
+      <a href="#/settings?tab=account">Account</a><a href="#/settings">Profile & preferences</a><a href="#/settings?tab=data">Export my data</a><a href="#/providers">Provider directory</a><a href="#/import">Import transactions</a><button data-keys>Keyboard shortcuts</button>
       ${isEncrypted() ? '<button data-lock>Lock now</button>' : ''}<button data-signout>${ses.provider === 'google' ? 'Sign out' : 'Switch profile'}</button>`;
     pm.hidden = !pm.hidden;
   });
   pm.addEventListener('click', (e) => {
     pm.hidden = true;
+    if (e.target.closest('[data-keys]')) { showShortcuts(); return; }
     if (e.target.closest('[data-lock]')) { lock(); navigate('unlock'); return; }
     if (e.target.closest('[data-signout]')) { signOut(); switchAccount(); navigate('signin'); }
   });
@@ -197,10 +200,17 @@ async function refreshRatesIfStale() {
   catch { fxInFlight = false; fxFailedAt = Date.now(); if (!s.fx) toast('Exchange rates are unavailable offline. Amounts in other currencies are excluded from totals until rates load.', 'error'); }
 }
 
+initTheme();
 initI18n();
 initTooltips();
 initSearch();
 initChrome();
+initShortcuts({
+  ready: () => !!getState().profile && !isLocked() && !['signin', 'unlock', 'onboarding'].includes(routeId()),
+  navigate,
+  addSubscription: () => openSubscriptionForm(),
+  focusSearch: () => $('#global-search').focus(),
+});
 window.addEventListener('hashchange', () => { $('#view').scrollTop = 0; window.scrollTo(0, 0); render(); });
 subscribe(() => {
   refreshRatesIfStale();

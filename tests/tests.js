@@ -15,6 +15,8 @@ import * as ICS from '../js/core/ics.js';
 import * as PDF from '../js/core/pdf.js';
 import * as RC from '../js/core/receipts.js';
 import * as L from '../js/i18n.js';
+import * as TH from '../js/theme.js';
+import { GO } from '../js/shortcuts.js';
 import { PROVIDERS, allCategories } from '../js/core/catalog.js';
 
 const results = [];
@@ -304,6 +306,17 @@ test('provider directory: unique ids, https sites, known categories', () => {
   eq(new Set(PROVIDERS.map((p) => p.id)).size, PROVIDERS.length);
   ok(PROVIDERS.length >= 250);
   PROVIDERS.forEach((p) => { ok(p.website.startsWith('https://'), p.id); ok(cats.has(p.category), p.id + ' category'); });
+});
+
+test('appearance: explicit choices win, system follows the device', () => {
+  eq(TH.resolvedTheme('dark'), 'dark'); eq(TH.resolvedTheme('light'), 'light');
+  ok(['dark', 'light'].includes(TH.resolvedTheme('system')));
+  for (const lang of ['es', 'fr', 'de', 'pt', 'hi']) for (const k of ['Appearance', 'Keyboard shortcuts', 'Undo']) ok(L.t(k, lang) !== k, `${lang}:${k}`);
+});
+test('keyboard shortcuts point at real pages', () => {
+  const ids = ['overview', 'subscriptions', 'calendar', 'analytics', 'savings', 'reports', 'settings'];
+  Object.values(GO).forEach(([id]) => ok(ids.includes(id), id));
+  eq(new Set(Object.values(GO).map(([id]) => id)).size, Object.keys(GO).length);
 });
 
 /* Render */

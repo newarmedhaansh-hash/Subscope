@@ -273,15 +273,52 @@ export function setStatus(id, status, date = today()) {
   }, `subscription.${status}`, cur.name);
 }
 
+// Deletes a subscription and returns an undo function. Receipt files are only
+// removed once the undo window has passed (or the page is closed).
+export const UNDO_MS = 10000;
 export function deleteSubscription(id) {
   const cur = state.subscriptions.find((s) => s.id === id);
-  const files = (state.receipts || []).filter((x) => x.subId === id).map((x) => x.id);
+  if (!cur) return () => false;
+  const saved = {
+    sub: structuredClone(cur),
+    payments: structuredClone(state.payments.filter((p) => p.subId === id)),
+    receipts: structuredClone((state.receipts || []).filter((x) => x.subId === id)),
+  };
+  const key = KEY;
   commit((s) => {
     s.subscriptions = s.subscriptions.filter((x) => x.id !== id);
     s.payments = s.payments.filter((p) => p.subId !== id);
     s.receipts = (s.receipts || []).filter((x) => x.subId !== id);
-  }, 'subscription.deleted', cur?.name);
-  for (const f of files) Receipts.deleteFile(KEY, f).catch(() => {});
+  }, 'subscription.deleted', cur.name);
+  let settled = false;
+  const purge = () => {
+    if (settled) return;
+    settled = true;
+    clearTimeout(timer);
+    window.removeEventListener('pagehide', purge);
+    for (const f of saved.receipts) Receipts.deleteFile(key, f.id).catch(() => {});
+  };
+  const timer = setTimeout(purge, UNDO_MS + 2000);
+  window.addEventListener('pagehide', purge);
+  return function undo() {
+    if (settled || locked || KEY !== key) return false;
+    settled = true;
+    clearTimeout(timer);
+    window.removeEventListener('pagehide', purge);
+    commit((s) => {
+      if (!s.subscriptions.some((x) => x.id === id)) s.subscriptions.push(saved.sub);
+      s.payments.push(...saved.payments.filter((p) => !s.payments.some((q) => q.id === p.id)));
+      s.receipts = [...(s.receipts || []), ...saved.receipts.filter((r) => !(s.receipts || []).some((q) => q.id === r.id))];
+    }, 'subscription.restored', cur.name);
+    return true;
+  };
+}
+
+// Same provider, or same name, among subscriptions you still pay for.
+export function findDuplicates(data, ignoreId = null) {
+  const name = (data.name || '').trim().toLowerCase();
+  return state.subscriptions.filter((x) => x.id !== ignoreId && ['active', 'trial', 'paused'].includes(x.status)
+    && ((data.providerId && x.providerId === data.providerId) || (name && x.name.trim().toLowerCase() === name)));
 }
 
 export function recordPayment(subId, date, status, amountMinor) {

@@ -14,7 +14,7 @@ python3 -m http.server 8791
 
 Then open http://localhost:8791. (ES modules need http://, so opening the file directly won't work.)
 
-Engine tests: http://localhost:8791/tests/index.html (58 tests: billing schedules, leap years, money maths, FX, analytics, detection, savings, CSV import, advisor, tax/discounts/refunds, goals, encryption, calendar export, PDF reports, encrypted receipts, translations, provider directory).
+Engine tests: http://localhost:8791/tests/index.html (60 tests: billing schedules, leap years, money maths, FX, analytics, detection, savings, CSV import, advisor, tax/discounts/refunds, goals, encryption, calendar export, PDF reports, encrypted receipts, translations, provider directory, appearance, keyboard shortcuts).
 
 ## Sign-in
 
@@ -64,5 +64,9 @@ Engine tests: http://localhost:8791/tests/index.html (58 tests: billing schedule
 - **Tax changes and discounts** apply from the day they're made, so past spending is never rewritten.
 - **Billing dates** derive from the first billing date, so month-end and Feb 29 anchors never drift.
 - **Provider directory** (250+ services) holds name, website and category only. No fabricated prices, plans or logos; monograms are used instead of logos.
+- **Light & dark themes**: Settings → Profile → Appearance (Match device, Dark or Light), or press `D`.
+- **Keyboard shortcuts**: `N` add, `/` search, `G` then a letter to jump between pages, `?` for the full list.
+- **Undo delete**: a deleted subscription can be restored from the toast for 10 seconds, payments and receipts included.
+- **Duplicate warning**: adding a subscription you already pay for (same provider or name) asks before saving.
 - **Left out on purpose** (they need a paid service or a server): bank connections, email/push notifications, cloud sync, automatic provider price monitoring and Apple sign-in. The app doesn't show placeholders for them.
 - `supabase/schema.sql` is a full relational schema with row-level security, ready for an optional free-tier Supabase backend later.

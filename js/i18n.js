@@ -209,6 +209,16 @@ Time zone|Zona horaria|Fuseau horaire|Zeitzone|Fuso horário|समय क्ष
 Preferred display currency|Moneda de visualización|Devise d’affichage|Anzeigewährung|Moeda de exibição|पसंदीदा प्रदर्शन मुद्रा
 Number & date format|Formato de números y fechas|Format des nombres et dates|Zahlen- und Datumsformat|Formato de números e datas|संख्या और तारीख़ प्रारूप
 Language|Idioma|Langue|Sprache|Idioma|भाषा
+Appearance|Apariencia|Apparence|Darstellung|Aparência|रूप
+Match device|Igual que el dispositivo|Comme l’appareil|Wie Gerät|Igual ao dispositivo|डिवाइस के अनुसार
+Dark|Oscuro|Sombre|Dunkel|Escuro|डार्क
+Light|Claro|Clair|Hell|Claro|लाइट
+Keyboard shortcuts|Atajos de teclado|Raccourcis clavier|Tastenkürzel|Atalhos de teclado|कीबोर्ड शॉर्टकट
+Undo|Deshacer|Annuler|Rückgängig|Desfazer|पूर्ववत करें
+Add anyway|Añadir de todos modos|Ajouter quand même|Trotzdem hinzufügen|Adicionar mesmo assim|फिर भी जोड़ें
+You may already track this|Puede que ya registres esto|Vous suivez peut-être déjà ceci|Das erfassen Sie vielleicht schon|Talvez você já acompanhe isto|शायद आप इसे पहले से ट्रैक कर रहे हैं
+Add a subscription|Añadir una suscripción|Ajouter un abonnement|Abo hinzufügen|Adicionar uma assinatura|सदस्यता जोड़ें
+Search|Buscar|Rechercher|Suchen|Pesquisar|खोजें
 Passcode lock & encryption|Bloqueo con código y cifrado|Verrouillage par code et chiffrement|Codesperre und Verschlüsselung|Bloqueio por código e criptografia|पासकोड लॉक और एन्क्रिप्शन
 Turn on encryption|Activar cifrado|Activer le chiffrement|Verschlüsselung aktivieren|Ativar criptografia|एन्क्रिप्शन चालू करें
 Turn off encryption|Desactivar cifrado|Désactiver le chiffrement|Verschlüsselung deaktivieren|Desativar criptografia|एन्क्रिप्शन बंद करें

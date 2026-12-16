@@ -49,12 +49,23 @@ export function kpi(label, value, sub = '') {
 }
 
 /* ---------------- Toast ---------------- */
-export function toast(msg, kind = 'ok') {
+export function toast(msg, kind = 'ok', action = null) {
   const el = document.createElement('div');
   el.className = `toast ${kind === 'error' ? 'error' : ''}`;
   el.textContent = msg;
+  let timer;
+  const dismiss = () => { clearTimeout(timer); el.style.opacity = '0'; el.style.transition = 'opacity .3s'; setTimeout(() => el.remove(), 300); };
+  if (action) {
+    el.classList.add('has-action');
+    const b = document.createElement('button');
+    b.className = 'btn sm';
+    b.textContent = action.label;
+    b.onclick = () => { dismiss(); action.onClick(); };
+    el.appendChild(b);
+  }
+  timer = setTimeout(dismiss, action?.ms || (kind === 'error' ? 6000 : 3200));
   $('#toast-root').appendChild(el);
-  setTimeout(() => { el.style.opacity = '0'; el.style.transition = 'opacity .3s'; setTimeout(() => el.remove(), 300); }, kind === 'error' ? 6000 : 3200);
+  return dismiss;
 }
 
 /* ---------------- Modal ---------------- */
@@ -67,7 +78,7 @@ export function modal({ title, body, foot = '', size = '', onMount }) {
     <div class="modal-body">${body}</div>${foot ? `<div class="modal-foot">${foot}</div>` : ''}</div>`;
   const prevFocus = document.activeElement;
   const close = () => { back.remove(); document.removeEventListener('keydown', onKey); prevFocus?.focus?.(); };
-  const onKey = (e) => { if (e.key === 'Escape') close(); };
+  const onKey = (e) => { if (e.key === 'Escape' && root.lastElementChild === back) { e.stopImmediatePropagation(); close(); } };
   back.addEventListener('mousedown', (e) => { if (e.target === back) close(); });
   back.addEventListener('click', (e) => { if (e.target.closest('[data-close]')) close(); });
   document.addEventListener('keydown', onKey);

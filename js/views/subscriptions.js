@@ -1,4 +1,4 @@
-import { getState, setStatus, deleteSubscription, addCancellation, today, addReceipt, loadReceipt, removeReceipt } from '../store.js';
+import { getState, setStatus, deleteSubscription, UNDO_MS, addCancellation, today, addReceipt, loadReceipt, removeReceipt } from '../store.js';
 import { ACCEPT, formatSize } from '../core/receipts.js';
 import * as A from '../core/analysis.js';
 import { nextPaymentDate, priceAt, describeInterval, monthlyEquivalent, annualEquivalent, effectivePrice, hasAdjustments } from '../core/billing.js';
@@ -135,8 +135,9 @@ export function openDetail(id, openSubscriptionForm) {
         if (!act) return;
         if (act === 'edit') { close(); openSubscriptionForm(sub); return; }
         if (act === 'delete') {
-          if (await confirmDialog({ title: `Permanently delete ${sub.name}?`, text: 'This removes the subscription, its price history and payment records from SUBSCOPE. This cannot be undone. To keep history, use Archive or Mark cancelled instead. (This does not cancel anything with the provider.)', confirm: 'Delete permanently', danger: true })) {
-            deleteSubscription(sub.id); close(); toast(`${sub.name} deleted`);
+          if (await confirmDialog({ title: `Permanently delete ${sub.name}?`, text: 'This removes the subscription, its price history, payment records and receipts from SUBSCOPE. You can undo for a few seconds afterwards. To keep history, use Archive or Mark cancelled instead. (This does not cancel anything with the provider.)', confirm: 'Delete permanently', danger: true })) {
+            const undo = deleteSubscription(sub.id); close();
+            toast(`${sub.name} deleted`, 'ok', { label: 'Undo', ms: UNDO_MS, onClick: () => { const ok = undo(); toast(ok ? `${sub.name} restored` : 'Too late to undo.', ok ? 'ok' : 'error'); } });
           }
           return;
         }
