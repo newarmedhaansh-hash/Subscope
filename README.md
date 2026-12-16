@@ -68,5 +68,7 @@ Engine tests: http://localhost:8791/tests/index.html (60 tests: billing schedule
 - **Keyboard shortcuts**: `N` add, `/` search, `G` then a letter to jump between pages, `?` for the full list.
 - **Undo delete**: a deleted subscription can be restored from the toast for 10 seconds, payments and receipts included.
 - **Duplicate warning**: adding a subscription you already pay for (same provider or name) asks before saving.
+- **Bulk actions**: in Table view, tick several subscriptions to pause, archive, reactivate or delete them together (delete can be undone).
+- **Data safety**: SUBSCOPE asks the browser to protect its storage from automatic clearing, shows the status and last backup date in Settings → Data, and reminds you to back up (after a week with no backup, then every 30 days).
 - **Left out on purpose** (they need a paid service or a server): bank connections, email/push notifications, cloud sync, automatic provider price monitoring and Apple sign-in. The app doesn't show placeholders for them.
 - `supabase/schema.sql` is a full relational schema with row-level security, ready for an optional free-tier Supabase backend later.

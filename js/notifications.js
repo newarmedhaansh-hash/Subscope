@@ -1,6 +1,6 @@
 // In-app notifications derived from the user's data and filtered by their
-// notification preferences. Email/push delivery needs a server and is not
-// available in the local edition (shown as such in Settings).
+// notification preferences. There is no server, so alerts appear in the app
+// and (optionally) as device notifications while SUBSCOPE is open.
 
 import { getState } from './store.js';
 import { addDays, diffDays } from './core/dates.js';
@@ -50,6 +50,14 @@ export function computeNotifications(ctx) {
     for (const imp of s.imports) {
       for (const u of imp.unusual || []) out.push({ key: `unusual:${imp.id}:${u.date}:${u.description}`, kind: 'unusual', date: u.date, title: 'Unusual recurring charge', text: `${u.description} — ${u.reason}`, href: '#/import' });
     }
+  }
+  // Data only lives in this browser, so nudge for a backup once there is
+  // something worth losing: never backed up after a week, or every 30 days.
+  const subs = s.subscriptions.filter((x) => !x.sample);
+  if (subs.length >= 3) {
+    const since = s.lastBackupAt ? s.lastBackupAt.slice(0, 10) : subs.map((x) => (x.createdAt || '').slice(0, 10)).filter(Boolean).sort()[0];
+    const age = since ? diffDays(since, ctx.today) : 0;
+    if (age >= (s.lastBackupAt ? 30 : 7)) out.push({ key: `backup:${ctx.today.slice(0, 7)}`, kind: 'backup', date: ctx.today, title: s.lastBackupAt ? `Last backup was ${age} days ago` : 'Back up your subscriptions', text: 'Your data is stored only in this browser. Download a backup in Settings → Data.', href: '#/settings?tab=data' });
   }
   const dismissed = new Set(s.notifications.dismissed);
   const read = new Set(s.notifications.read);

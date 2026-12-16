@@ -1,4 +1,4 @@
-import { getState, saveProfile, setFx, exportData, importData, exportEncrypted, importEncrypted, isEncryptedBackup, deleteAllData, loadSampleData, clearSampleData, addCustomCategory, removeCustomCategory, defaultNotificationPrefs } from '../store.js';
+import { markBackedUp, getState, saveProfile, setFx, exportData, importData, exportEncrypted, importEncrypted, isEncryptedBackup, deleteAllData, loadSampleData, clearSampleData, addCustomCategory, removeCustomCategory, defaultNotificationPrefs } from '../store.js';
 import { fetchRates, FX_SOURCE, FX_EXTRA_SOURCE } from '../core/fx.js';
 import { COUNTRIES } from '../core/catalog.js';
 import { COMMON_CURRENCIES, isValidCurrency, minorToInput } from '../core/money.js';
@@ -75,10 +75,11 @@ export function render(root) {
         : '<div class="spread"><span class="muted">No exchange rates loaded yet.</span><button class="btn primary" data-fx>Load rates</button></div>'}</div></div>`,
     data: `<div class="stack" style="max-width:720px">
       <div class="note">Everything is stored only in this browser (localStorage) on this device. Nothing is uploaded. Clearing your browser data will erase it — export regularly. Exchange-rate requests to ${esc(FX_SOURCE)} and the ${esc(FX_EXTRA_SOURCE)} contain no personal data.</div>
+      <div class="card"><div class="spread"><b>Storage protection</b><span data-persist>${pill('archived', 'Checking…')}</span></div><p class="small muted mt-s">Browsers can clear website data when the device runs low on space. SUBSCOPE asks the browser to keep it; some browsers decide this themselves based on how often you use the app or whether it’s installed to your home screen.</p><div class="row mt-s small">${s.lastBackupAt ? `Last backup: <b>${esc(new Date(s.lastBackupAt).toLocaleDateString(c.locale))}</b>` : '<span class="warn">No backup made from this profile yet.</span>'}<span class="faint" data-usage></span></div></div>
       <div class="card" data-offline-card><div class="spread"><b>Offline mode</b><span data-offline>${pill('archived', 'Checking…')}</span></div><p class="small muted mt-s">When ready, SUBSCOPE opens without internet on this device. Exchange rates and Google sign-in still need a connection.</p></div>
       <div class="card"><b>Export</b><p class="small muted mt-s">Download a full backup (JSON) or your subscriptions as a spreadsheet (CSV). To move SUBSCOPE to another device, use a <b>passcode-protected backup</b>: send the file to yourself (AirDrop, email, cloud drive) and restore it on the other device — nobody can read it without the passcode.</p><div class="row mt-s"><button class="btn primary" data-exportenc>🔒 Passcode-protected backup</button><button class="btn" data-export>Export full backup (JSON)</button><button class="btn" data-exportcsv>Export subscriptions (CSV)</button></div></div>
       <div class="card"><b>Restore</b><p class="small muted mt-s">Replace all current data with a SUBSCOPE backup file. The file is validated before anything is changed.</p><div class="row mt-s"><input type="file" accept="application/json,.json" data-importfile class="input" style="width:auto"/></div></div>
-      <div class="card"><b>Sample data</b><p class="small muted mt-s">Clearly labelled demonstration subscriptions. They are marked as sample data everywhere and can be removed in one click.</p><div class="row mt-s">${s.sampleData ? '<button class="btn" data-clearsample>Remove sample data</button>' : `<button class="btn" data-sample ${activeCount + 11 > limit(s.plan, 'subscriptions') ? 'disabled title="Exceeds your plan limit"' : ''}>Load sample data</button>`}</div></div>
+      <div class="card"><b>Sample data</b><p class="small muted mt-s">Clearly labelled demonstration subscriptions. They are marked as sample data everywhere and can be removed in one click.</p><div class="row mt-s">${s.sampleData ? '<button class="btn" data-clearsample>Remove sample data</button>' : `<button class="btn" data-sample>Load sample data</button>`}</div></div>
       <div class="card" style="border-color:rgba(248,113,113,.4)"><b class="bad">Delete account & all data</b><p class="small muted mt-s">Permanently erases your profile, subscriptions, history and settings from this browser. This cannot be undone.</p><div class="row mt-s"><button class="btn danger" data-wipe>Delete everything</button></div></div></div>`,
     audit: `<p class="muted mb">A record of changes made in SUBSCOPE (last 500).</p>${s.audit.length ? `<div class="table-wrap"><table><thead><tr><th>When</th><th>Action</th><th>Detail</th></tr></thead><tbody>${s.audit.slice(0, 200).map((a) => `<tr><td class="small">${new Date(a.at).toLocaleString(c.locale)}</td><td class="mono small">${esc(a.action)}</td><td class="small muted">${esc(a.detail)}</td></tr>`).join('')}</tbody></table></div>` : '<p class="muted">No activity yet.</p>'}`,
   };
@@ -150,6 +151,14 @@ export function render(root) {
     try { setFx(await fetchRates()); toast('Exchange rates updated'); } catch (err) { toast('Could not load exchange rates: ' + err.message, 'error'); }
     fresh();
   });
+  const per = root.querySelector('[data-persist]');
+  if (per) (async () => {
+    const st = navigator.storage;
+    let on = st?.persisted ? await st.persisted().catch(() => false) : null;
+    if (on === false && st?.persist) on = await st.persist().catch(() => false);
+    per.innerHTML = on ? pill('active', 'Protected') : on === false ? pill('warn', 'Not guaranteed') : pill('archived', 'Not supported');
+    if (st?.estimate) { const e = await st.estimate().catch(() => null); const u = root.querySelector('[data-usage]'); if (e && u) u.textContent = `· ${(e.usage / 1048576).toFixed(1)} MB used on this device`; }
+  })();
   const off = root.querySelector('[data-offline]');
   if (off) (async () => {
     const reg = 'serviceWorker' in navigator ? await navigator.serviceWorker.getRegistration().catch(() => null) : null;
@@ -161,9 +170,9 @@ export function render(root) {
   })();
   root.querySelector('[data-exportenc]')?.addEventListener('click', () => askPasscode('Choose a passcode for this backup', 'Download backup', async (p) => {
     downloadFile(`subscope-backup-${c.today}.subscope.json`, await exportEncrypted(p), 'application/json');
-    toast('Passcode-protected backup downloaded');
+    markBackedUp(); toast('Passcode-protected backup downloaded'); fresh();
   }, true));
-  root.querySelector('[data-export]')?.addEventListener('click', () => { downloadFile(`subscope-backup-${c.today}.json`, exportData(), 'application/json'); toast('Backup downloaded'); });
+  root.querySelector('[data-export]')?.addEventListener('click', () => { downloadFile(`subscope-backup-${c.today}.json`, exportData(), 'application/json'); markBackedUp(); toast('Backup downloaded'); fresh(); });
   root.querySelector('[data-exportcsv]')?.addEventListener('click', () => {
     const rows = [['Name', 'Category', 'Price', 'Currency', 'Billing', 'First billing date', 'Status', 'Payment method', 'Trial end', 'Ended', 'Notes']]
       .concat(s.subscriptions.map((x) => [x.name, catLabel(x.category), minorToInput(x.amountMinor, x.currency), x.currency, describeInterval(x), x.startDate, x.status, x.paymentMethod || '', x.trialEndDate || '', x.endDate || '', x.notes || '']));

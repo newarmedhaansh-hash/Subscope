@@ -219,6 +219,12 @@ Add anyway|Añadir de todos modos|Ajouter quand même|Trotzdem hinzufügen|Adici
 You may already track this|Puede que ya registres esto|Vous suivez peut-être déjà ceci|Das erfassen Sie vielleicht schon|Talvez você já acompanhe isto|शायद आप इसे पहले से ट्रैक कर रहे हैं
 Add a subscription|Añadir una suscripción|Ajouter un abonnement|Abo hinzufügen|Adicionar uma assinatura|सदस्यता जोड़ें
 Search|Buscar|Rechercher|Suchen|Pesquisar|खोजें
+Clear selection|Borrar selección|Effacer la sélection|Auswahl aufheben|Limpar seleção|चयन हटाएँ
+Storage protection|Protección del almacenamiento|Protection du stockage|Speicherschutz|Proteção do armazenamento|स्टोरेज सुरक्षा
+Protected|Protegido|Protégé|Geschützt|Protegido|सुरक्षित
+Not guaranteed|No garantizado|Non garanti|Nicht garantiert|Não garantido|गारंटी नहीं
+Not supported|No compatible|Non pris en charge|Nicht unterstützt|Não suportado|समर्थित नहीं
+Back up your subscriptions|Haz una copia de tus suscripciones|Sauvegardez vos abonnements|Sichern Sie Ihre Abos|Faça backup das suas assinaturas|अपनी सदस्यताओं का बैकअप लें
 Passcode lock & encryption|Bloqueo con código y cifrado|Verrouillage par code et chiffrement|Codesperre und Verschlüsselung|Bloqueio por código e criptografia|पासकोड लॉक और एन्क्रिप्शन
 Turn on encryption|Activar cifrado|Activer le chiffrement|Verschlüsselung aktivieren|Ativar criptografia|एन्क्रिप्शन चालू करें
 Turn off encryption|Desactivar cifrado|Désactiver le chiffrement|Verschlüsselung deaktivieren|Desativar criptografia|एन्क्रिप्शन बंद करें

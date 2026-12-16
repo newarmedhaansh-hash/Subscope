@@ -224,7 +224,7 @@ export function validateSubscription(d) {
 export function addSubscription(data) {
   const active = state.subscriptions.filter((s) => s.status !== 'archived').length;
   const max = limit(state.plan, 'subscriptions');
-  if (active >= max) throw new Error(`Your plan allows ${max} subscriptions. Change plan in Settings to add more.`);
+  if (active >= max) throw new Error(`SUBSCOPE can track up to ${max} active subscriptions.`);
   const errors = validateSubscription(data);
   if (Object.keys(errors).length) throw Object.assign(new Error('Please fix the highlighted fields.'), { fields: errors });
   const sub = { id: uid(), status: 'active', pauses: [], priceHistory: [], usage: {}, ownerId: 'me', shared: false, private: false, ...data, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() };
@@ -393,7 +393,7 @@ export function removeCustomCategory(id) {
 
 export function addMember(m) {
   const max = limit(state.plan, 'householdMembers');
-  if (state.household.members.length >= max) throw new Error(`Your plan allows ${max} household member${max === 1 ? '' : 's'}. Choose Family in Settings for up to 6.`);
+  if (state.household.members.length >= max) throw new Error(`A household can have up to ${max} members.`);
   commit((s) => { s.household.members.push({ id: uid(), status: 'local', ...m }); }, 'household.member_added', m.name);
 }
 export function updateMember(id, patch) { commit((s) => { Object.assign(s.household.members.find((m) => m.id === id), patch); }, 'household.member_updated', id); }
@@ -417,6 +417,9 @@ export function saveConversation(messages) { commit((s) => { s.conversations = [
 export function setFx(fx) { commit((s) => { s.fx = fx; }, 'fx.refreshed', `${fx.rateDate}`); }
 
 /* ------------ Data management ------------ */
+
+// Remembered per profile so SUBSCOPE can remind you when a backup is overdue.
+export function markBackedUp() { commit((s) => { s.lastBackupAt = new Date().toISOString(); }, 'data.backed_up'); }
 
 export function exportData() {
   return JSON.stringify({ exportedAt: new Date().toISOString(), app: 'SUBSCOPE', ...state }, null, 2);

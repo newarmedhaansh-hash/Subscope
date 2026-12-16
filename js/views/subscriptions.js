@@ -8,7 +8,7 @@ import { addMonths, diffDays } from '../core/dates.js';
 import { esc, ctx, money, date, logo, pill, empty, catLabel, modal, confirmDialog, toast, $, adjustmentLabel } from '../ui.js';
 import { subCard } from './overview.js';
 
-const ui = { q: '', status: 'current', category: '', sort: 'next', mode: 'cards', page: 1 };
+const ui = { q: '', status: 'current', category: '', sort: 'next', mode: 'cards', page: 1, selected: new Set() };
 const PER_PAGE = 24;
 
 function filtered(s, c) {
@@ -38,6 +38,8 @@ export function render(root, { openSubscriptionForm, navigate }) {
   const c = ctx();
   const counts = { current: 0, paused: 0, cancelled: 0, archived: 0, all: 0 };
   s.subscriptions.forEach((x) => { if (['active', 'trial'].includes(x.status)) counts.current++; if (counts[x.status] !== undefined) counts[x.status]++; if (x.status !== 'archived') counts.all++; });
+  // Drop selections that no longer exist (deleted elsewhere).
+  for (const id of ui.selected) if (!s.subscriptions.some((x) => x.id === id)) ui.selected.delete(id);
   const list = filtered(s, c);
   const pages = Math.max(1, Math.ceil(list.length / PER_PAGE));
   ui.page = Math.min(ui.page, pages);
@@ -58,8 +60,8 @@ export function render(root, { openSubscriptionForm, navigate }) {
   ${!s.subscriptions.length ? `<div class="card">${empty({ title: 'No subscriptions yet', text: 'Add subscriptions manually, pick from the provider directory, or import a bank statement.', actions: '<button class="btn primary" data-add>Add subscription</button><a class="btn" href="#/import">Import CSV</a>' })}</div>`
     : !list.length ? `<div class="card">${empty({ icon: '🔍', title: 'No matches', text: 'Try a different search, status or category.' })}</div>`
     : ui.mode === 'cards' ? `<div class="sub-grid">${pageItems.map((x) => subCard(x, c)).join('')}</div>`
-    : `<div class="card table-wrap"><table><thead><tr><th>Subscription</th><th>Category</th><th class="r">Price</th><th>Billing</th><th class="r">Monthly equiv.</th><th>Next payment</th><th>Payment method</th><th>Status</th></tr></thead><tbody>
-      ${pageItems.map((x) => { const n = nextPaymentDate(x, c.today); return `<tr class="clickable" data-open="${x.id}"><td><span class="row" style="gap:10px;flex-wrap:nowrap">${logo(x, true)}${esc(x.name)}</span></td><td>${esc(catLabel(x.category))}</td><td class="r">${money(priceAt(x, c.today), x.currency)}</td><td>${esc(describeInterval(x))}</td><td class="r">${money(monthlyEquivalent(x, effectivePrice(x, c.today)), x.currency)}</td><td>${n ? date(n) : '—'}</td><td>${esc(x.paymentMethod || '—')}</td><td>${pill(x.status)}</td></tr>`; }).join('')}
+    : `${bulkBar(s)}<div class="card table-wrap"><table><thead><tr><th class="sel-col"><input type="checkbox" data-selall aria-label="Select all on this page" ${pageItems.length && pageItems.every((x) => ui.selected.has(x.id)) ? 'checked' : ''}/></th><th>Subscription</th><th>Category</th><th class="r">Price</th><th>Billing</th><th class="r">Monthly equiv.</th><th>Next payment</th><th>Payment method</th><th>Status</th></tr></thead><tbody>
+      ${pageItems.map((x) => { const n = nextPaymentDate(x, c.today); return `<tr class="clickable ${ui.selected.has(x.id) ? 'selected' : ''}" data-open="${x.id}"><td class="sel-col"><input type="checkbox" data-sel="${x.id}" aria-label="Select ${esc(x.name)}" ${ui.selected.has(x.id) ? 'checked' : ''}/></td><td><span class="row" style="gap:10px;flex-wrap:nowrap">${logo(x, true)}${esc(x.name)}</span></td><td>${esc(catLabel(x.category))}</td><td class="r">${money(priceAt(x, c.today), x.currency)}</td><td>${esc(describeInterval(x))}</td><td class="r">${money(monthlyEquivalent(x, effectivePrice(x, c.today)), x.currency)}</td><td>${n ? date(n) : '—'}</td><td>${esc(x.paymentMethod || '—')}</td><td>${pill(x.status)}</td></tr>`; }).join('')}
       </tbody></table></div>`}
   ${pages > 1 ? `<div class="row mt" style="justify-content:center"><button class="btn sm" data-page="${ui.page - 1}" ${ui.page === 1 ? 'disabled' : ''}>← Prev</button><span class="muted">Page ${ui.page} of ${pages}</span><button class="btn sm" data-page="${ui.page + 1}" ${ui.page === pages ? 'disabled' : ''}>Next →</button></div>` : ''}`;
 
@@ -72,7 +74,12 @@ export function render(root, { openSubscriptionForm, navigate }) {
   $('[data-sort]', root).onchange = (e) => { ui.sort = e.target.value; fresh(); };
   let t;
   $('[data-q]', root).oninput = (e) => { clearTimeout(t); t = setTimeout(() => { ui.q = e.target.value; ui.page = 1; fresh(); const i = $('[data-q]'); i.focus(); i.setSelectionRange(i.value.length, i.value.length); }, 200); };
+  root.querySelector('[data-selall]')?.addEventListener('change', (e) => { pageItems.forEach((x) => (e.target.checked ? ui.selected.add(x.id) : ui.selected.delete(x.id))); fresh(); });
+  root.querySelector('[data-bulk]')?.addEventListener('click', (e) => { const act = e.target.closest('[data-bulkact]')?.dataset.bulkact; if (act) bulkAction(act, fresh); });
   root.addEventListener('click', (e) => {
+    const sel = e.target.closest('[data-sel]');
+    if (sel) { sel.checked ? ui.selected.add(sel.dataset.sel) : ui.selected.delete(sel.dataset.sel); fresh(); return; }
+    if (e.target.closest('.sel-col, [data-bulk]')) return;
     const ed = e.target.closest('[data-edit]');
     if (ed) { openSubscriptionForm(s.subscriptions.find((x) => x.id === ed.dataset.edit)); return; }
     const op = e.target.closest('[data-open]');
@@ -83,6 +90,44 @@ export function render(root, { openSubscriptionForm, navigate }) {
 
   const id = new URLSearchParams(location.hash.split('?')[1] || '').get('id');
   if (id && !document.querySelector('.modal')) { history.replaceState(null, '', '#/subscriptions'); openDetail(id, openSubscriptionForm); }
+}
+
+/* ---------------- Bulk actions (table view) ---------------- */
+const BULK = {
+  paused: { label: 'Pause', ok: (x) => ['active', 'trial'].includes(x.status) },
+  active: { label: 'Reactivate', ok: (x) => ['paused', 'cancelled', 'archived'].includes(x.status) },
+  archived: { label: 'Archive', ok: (x) => x.status !== 'archived' },
+};
+
+function bulkBar(s) {
+  const n = ui.selected.size;
+  if (!n) return '<p class="faint small mb">Tick the boxes to pause, archive, reactivate or delete several subscriptions at once.</p>';
+  const picked = s.subscriptions.filter((x) => ui.selected.has(x.id));
+  return `<div class="card mb bulk-bar" data-bulk><b>${n} selected</b>
+    ${Object.entries(BULK).map(([k, b]) => { const c = picked.filter(b.ok).length; return `<button class="btn sm" data-bulkact="${k}" ${c ? '' : 'disabled'}>${b.label}${c && c < n ? ` (${c})` : ''}</button>`; }).join('')}
+    <button class="btn sm danger" data-bulkact="delete">Delete</button>
+    <button class="btn sm ghost" data-bulkact="clear" style="margin-left:auto">Clear selection</button></div>`;
+}
+
+async function bulkAction(act, refresh) {  // the app re-renders on every change
+  const s = getState();
+  if (act === 'clear') { ui.selected.clear(); refresh(); return; }
+  const picked = s.subscriptions.filter((x) => ui.selected.has(x.id));
+  if (act === 'delete') {
+    if (!(await confirmDialog({ title: `Delete ${picked.length} subscription${picked.length === 1 ? '' : 's'}?`, text: `${picked.map((x) => `<b>${esc(x.name)}</b>`).join(', ')} will be removed with their payment records and receipts. You can undo for a few seconds afterwards. (This does not cancel anything with the providers.)`, confirm: 'Delete', danger: true }))) return;
+    ui.selected.clear();
+    const undos = picked.map((x) => deleteSubscription(x.id));
+    toast(`${picked.length} deleted`, 'ok', { label: 'Undo', ms: UNDO_MS, onClick: () => { const n = undos.map((u) => u()).filter(Boolean).length; toast(n ? `${n} restored` : 'Too late to undo.', n ? 'ok' : 'error'); } });
+    return;
+  }
+  const b = BULK[act];
+  const todo = picked.filter(b.ok);
+  if (!todo.length) return;
+  const note = act === 'paused' ? 'No payments are scheduled while paused.' : act === 'archived' ? 'History is kept for reports.' : 'Billing resumes from today on each original schedule.';
+  if (!(await confirmDialog({ title: `${b.label} ${todo.length} subscription${todo.length === 1 ? '' : 's'}?`, text: `${note} This only updates SUBSCOPE — nothing is changed with the providers.${todo.length < picked.length ? ` ${picked.length - todo.length} selected item${picked.length - todo.length === 1 ? ' is' : 's are'} already in that state and will be skipped.` : ''}`, confirm: b.label }))) return;
+  ui.selected.clear();
+  todo.forEach((x) => setStatus(x.id, act));
+  toast(`${todo.length} updated`);
 }
 
 export function openDetail(id, openSubscriptionForm) {

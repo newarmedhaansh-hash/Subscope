@@ -285,6 +285,10 @@ td.r, th.r { text-align: right; }
 .kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border: 1px solid var(--line-2); border-bottom-width: 2px; border-radius: 6px; font: 12px var(--mono); text-align: center; background: var(--panel-2); }
 .shortcuts { display: grid; grid-template-columns: auto 1fr; gap: 8px 16px; align-items: center; }
 
+.sel-col { width: 34px; }
+.sel-col input { width: 16px; height: 16px; cursor: pointer; accent-color: var(--accent); }
+tr.selected td { background: rgba(94,234,212,.06); }
+.bulk-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 10px 14px; position: sticky; top: 64px; z-index: 5; border-color: var(--accent); }
 @media print {
   body { background: #fff; color: #000; }
   .sidebar, .topbar, #banner, .no-print, #toast-root { display: none !important; }

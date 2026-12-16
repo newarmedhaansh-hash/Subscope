@@ -148,7 +148,7 @@ function initSearch() {
 function renderNotifPanel() {
   const panel = $('#notif-panel');
   const list = computeNotifications(ctx());
-  const icon = { upcoming: '💳', trial: '⏳', renewal: '🔁', price: '📈', failed: '⚠️', unusual: '🔎' };
+  const icon = { upcoming: '💳', trial: '⏳', renewal: '🔁', price: '📈', failed: '⚠️', unusual: '🔎', backup: '💾' };
   panel.innerHTML = `<div class="spread" style="padding:6px 8px 10px"><b>Notifications</b>${list.length ? '<button class="btn sm ghost" data-readall>Mark all read</button>' : ''}</div>` +
     (list.length ? list.map((n) => `<div class="insight ${n.read ? '' : 'info'}" style="margin:4px 2px;${n.read ? 'opacity:.6' : ''}">
       <div>${icon[n.kind] || '•'}</div><div style="flex:1"><a href="${n.href}" data-key="${esc(n.key)}"><b>${esc(n.title)}</b></a><div class="small muted">${esc(n.text)}</div></div>
@@ -217,7 +217,12 @@ subscribe(() => {
   if (current?.mod?.autoRefresh === false && routeId() === current.id) { renderNav(); renderBanner(); renderProfile(); renderNotifBadge(); current.mod.onState?.(); return; }
   render();
 });
-render().then(() => { sessionStorage.removeItem('subscope.recovered'); refreshRatesIfStale(); });
+render().then(() => {
+  sessionStorage.removeItem('subscope.recovered');
+  refreshRatesIfStale();
+  // Ask the browser not to clear SUBSCOPE's data when space runs low.
+  if (getState().profile) navigator.storage?.persist?.().catch(() => {});
+});
 
 // Device notifications on open and every 30 minutes while open.
 const deviceNotify = () => { const s = getState(); if (s.profile && !isLocked()) import('./notifications.js').then((m) => m.pushDeviceNotifications(ctx())).catch(() => {}); };
